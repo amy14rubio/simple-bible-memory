@@ -156,9 +156,8 @@
 })();
 (function () {
   // The Android app is still in its closed test on Google Play, so for now the Google Play badge opens a small window where a visitor leaves an email to be added as a tester
-  // (Formspree collects the emails). Paste the Formspree form address between the quotes below, for example 'https://formspree.io/f/abcdwxyz'.
-  // While it is empty the badge simply goes to Google Play, as before.
-  var TESTERS_ENDPOINT = '';
+  // (Formspree collects the emails). To stop using the window (for example once the app is public), empty the address below: the badge then goes straight to Google Play.
+  var TESTERS_ENDPOINT = 'https://formspree.io/f/meagbjjq';
   var link = document.querySelector('a[data-android-testers]');
   var dlg = document.getElementById('testers');
   if (!link || !dlg || typeof dlg.showModal !== 'function') return;

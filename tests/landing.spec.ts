@@ -53,7 +53,7 @@ for (const p of PAGES) {
       for (const badge of [play, store]) expect(await badge.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0); // the official badge image loads
     });
 
-    // The Google Play badge opens a window to join the Android closed test, once a Formspree address is set in landing.js. These tests set one on the form.
+    // The Google Play badge opens a window to join the Android closed test (the Formspree address is in landing.js). These tests point the form at a fake address, so nothing real is sent.
     const FORM = 'https://formspree.test/f/abc123';
     const openTesters = async (page: import('@playwright/test').Page, reply: { status: number } = { status: 200 }) => {
       const sent: string[] = [];
@@ -65,14 +65,13 @@ for (const p of PAGES) {
       return sent;
     };
 
-    test('until a Formspree address is set, the Google Play badge goes straight to Google Play', async ({ page }) => {
-      await page.route('https://play.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>stub</p>' }));
-      await page.goto(p.url);
-      await page.getByRole('link', { name: p.play }).click();
-      await expect(page).toHaveURL(/play\.google\.com/);
+    test('the Google Play badge still carries the Google Play address (it works without JavaScript), and the window links to it too', async ({ page }) => {
+      await openTesters(page);
+      await expect(page.getByRole('link', { name: p.play })).toHaveAttribute('href', /play\.google\.com.*app\.simplebiblememory/);
+      await expect(page.getByRole('dialog', { name: p.testers.title }).getByRole('link')).toHaveAttribute('href', /play\.google\.com.*app\.simplebiblememory/);
     });
 
-    test('with an address set, the badge opens the testers window, and a valid email is sent to Formspree', async ({ page }) => {
+    test('the badge opens the testers window, and a valid email is sent to Formspree', async ({ page }) => {
       const sent = await openTesters(page);
       const dialog = page.getByRole('dialog', { name: p.testers.title });
       await dialog.getByLabel(/Google Play/).fill('someone@example.com');
