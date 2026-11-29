@@ -1035,3 +1035,110 @@ body > footer .foot {
     grid-auto-rows: 1fr;
   }
 }
+
+/* the Android testers window (a native <dialog>): shown when someone taps the Google Play badge while the app is still in its closed test */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.testers {
+  position: fixed;
+  width: min(calc(100vw - 2rem), 28rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 2rem 1.5rem 1.5rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 1.25rem 3.75rem rgb(0 0 0 / 0.25);
+  text-align: left;
+}
+.testers::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+.testers h2 {
+  margin: 0 2.5rem 0.75rem 0;
+  font-size: 1.5rem;
+  text-align: left;
+}
+.testers p {
+  max-width: none;
+  margin: 0 0 1rem;
+  text-wrap: pretty; /* fill the lines (the page's paragraphs are balanced, which would narrow these short ones) */
+}
+.testers label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+/* the same text field as in the app: a surface-coloured box with a hairline, 1rem text, and no focus box (the caret shows where you are) */
+.testers input[type='email'] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1rem;
+}
+.testers input[type='email']:focus-visible {
+  outline: none;
+}
+.testers .testers-note {
+  margin: 0.75rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.testers .button {
+  width: 100%;
+}
+.testers .testers-status {
+  margin: 1rem 0 0;
+}
+.testers .testers-status:empty {
+  display: none;
+}
+.testers .testers-status:focus {
+  outline: none; /* it takes focus from code after sending, to be read out; nothing to ring */
+}
+/* after sending, the window is the heading and the one sentence, with a little more room at the bottom */
+.testers.sent .testers-intro {
+  display: none;
+}
+.testers.sent {
+  padding-bottom: 2.25rem;
+}
+.testers.sent .testers-status {
+  margin: 0;
+}
+.testers-x {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.testers-x:hover {
+  background: var(--surface);
+  color: var(--fg);
+}
+.testers-honey {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

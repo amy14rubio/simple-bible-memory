@@ -154,3 +154,40 @@
     else img.addEventListener('error', function () { drop(img); }, { once: true });
   });
 })();
+(function () {
+  // The Android app is still in its closed test on Google Play, so for now the Google Play badge opens a small window where a visitor leaves an email to be added as a tester
+  // (Formspree collects the emails). To stop using the window (for example once the app is public), empty the address below: the badge then goes straight to Google Play.
+  var TESTERS_ENDPOINT = 'https://formspree.io/f/meagbjjq';
+  var link = document.querySelector('a[data-android-testers]');
+  var dlg = document.getElementById('testers');
+  if (!link || !dlg || typeof dlg.showModal !== 'function') return;
+  var form = dlg.querySelector('.testers-form');
+  var status = dlg.querySelector('.testers-status');
+  status.tabIndex = -1;
+  var submit = form.querySelector('[type="submit"]');
+  var endpoint = function () { return form.dataset.endpoint || TESTERS_ENDPOINT; }; // (a test can set data-endpoint on the form)
+  var reset = function () {
+    dlg.classList.remove('sent'); form.hidden = false; status.textContent = '';
+    submit.disabled = false; submit.textContent = submit.dataset.label;
+  };
+  link.addEventListener('click', function (e) {
+    if (!endpoint()) return; // not set up yet: follow the link
+    e.preventDefault(); reset(); dlg.showModal();
+  });
+  dlg.querySelector('[data-close]').addEventListener('click', function () { dlg.close(); });
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // a click on the dark area around the window
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!form.reportValidity()) return;
+    status.textContent = ''; submit.disabled = true; submit.textContent = submit.dataset.sending;
+    fetch(endpoint(), { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form) })
+      .then(function (r) { if (!r.ok) throw new Error('rejected'); })
+      .then(function () {
+        dlg.classList.add('sent'); form.hidden = true; status.textContent = form.dataset.ok; // the window then shows only this sentence
+        status.focus(); // focus was on the button that just went away; this reads the sentence out and keeps the keyboard inside the window
+      })
+      .catch(function () {
+        status.textContent = form.dataset.err; submit.disabled = false; submit.textContent = submit.dataset.label;
+      });
+  });
+})();

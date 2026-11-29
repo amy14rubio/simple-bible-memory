@@ -12,12 +12,14 @@ const PAGES = [
     lang: 'English', url: '/landing.html', other: '/es', heading: 'Simple Bible Memory', tagline: 'Learn scripture by heart', open: 'Start Practicing',
     play: 'Get it on Google Play', apple: 'Download on the App Store', donate: 'Support on Ko-fi',
     rates: ['Again', 'Hard', 'Good', 'Easy'], goodWhen: /^10\s?min/, langName: 'English', langOther: 'Español', langOtherHref: '/es', langLabel: 'Language',
+    testers: { title: 'The Android app is almost here', submit: 'Request access', ok: /You're on the list/, err: /Something went wrong/ },
     hello: 'A message from the developer', glad: /The idea for this app really came from countless hours of memorizing Bible verses on Anki/, bye: /Thanks for stopping by, and God bless! ❤︎/,
   },
   {
     lang: 'Spanish', url: '/es/landing.html', other: '/', heading: 'Memoria Bíblica Simple', tagline: 'Guarda las Escrituras en tu corazón', open: 'Empezar a practicar',
     play: 'Disponible en Google Play', apple: 'Descargar en el App Store', donate: 'Apoyar en Ko-fi',
     rates: ['Otra vez', 'Difícil', 'Bien', 'Fácil'], goodWhen: /^10\s?min/, langName: 'Español', langOther: 'English', langOtherHref: '/', langLabel: 'Idioma',
+    testers: { title: 'La app para Android casi está lista', submit: 'Solicitar acceso', ok: /Estás en la lista/, err: /Algo salió mal/ },
     hello: 'Un mensaje de la desarrolladora', glad: /La idea de esta app nació de las incontables horas que pasé memorizando versículos bíblicos en Anki/, bye: /¡Gracias por leer, y que Dios te bendiga! ❤︎/,
   },
 ] as const;
@@ -50,6 +52,80 @@ for (const p of PAGES) {
       await expect(store).toHaveAttribute('href', 'https://apps.apple.com/us/app/simple-bible-memory/id6827304569');
       for (const badge of [play, store]) expect(await badge.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0); // the official badge image loads
     });
+
+    // The Google Play badge opens a window to join the Android closed test (the Formspree address is in landing.js). These tests point the form at a fake address, so nothing real is sent.
+    const FORM = 'https://formspree.test/f/abc123';
+    const openTesters = async (page: import('@playwright/test').Page, reply: { status: number } = { status: 200 }) => {
+      const sent: string[] = [];
+      await page.route(`${FORM}`, async (route) => { sent.push(route.request().postData() ?? ''); await route.fulfill({ status: reply.status, contentType: 'application/json', body: '{"ok":true}' }); });
+      await page.goto(p.url);
+      await page.evaluate((url) => { (document.querySelector('.testers-form') as HTMLFormElement).dataset.endpoint = url; }, FORM);
+      await page.getByRole('link', { name: p.play }).click();
+      await expect(page.getByRole('dialog', { name: p.testers.title })).toBeVisible();
+      return sent;
+    };
+
+    test('the Google Play badge still carries the Google Play address, so it works without JavaScript', async ({ page }) => {
+      await page.goto(p.url);
+      await expect(page.getByRole('link', { name: p.play })).toHaveAttribute('href', /play\.google\.com.*app\.simplebiblememory/);
+    });
+
+    test('the badge opens the testers window, and a valid email is sent to Formspree', async ({ page }) => {
+      const sent = await openTesters(page);
+      const dialog = page.getByRole('dialog', { name: p.testers.title });
+      await dialog.getByLabel(/Google Play/).fill('someone@example.com');
+      await dialog.getByRole('button', { name: p.testers.submit }).click();
+      await expect(dialog.getByRole('status')).toHaveText(p.testers.ok);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain('someone@example.com');
+      expect(sent[0]).toContain('name="language"');
+      // after sending, the window is the heading and that one sentence (and the X)
+      await expect(dialog.getByRole('button', { name: p.testers.submit })).toBeHidden();
+      await expect(dialog.getByRole('heading', { name: p.testers.title })).toBeVisible();
+      await expect(dialog.locator('.testers-intro')).toBeHidden();
+      await expect(dialog.getByRole('link')).toHaveCount(0);
+      await dialog.getByRole('button', { name: /^(Close|Cerrar)$/ }).click();
+      await expect(dialog).toBeHidden();
+    });
+
+    test('an email that is not an email is not sent, and a failed send says so and lets you try again', async ({ page }) => {
+      const sent = await openTesters(page, { status: 500 });
+      const dialog = page.getByRole('dialog', { name: p.testers.title });
+      await dialog.getByLabel(/Google Play/).fill('not-an-email');
+      await dialog.getByRole('button', { name: p.testers.submit }).click();
+      expect(sent).toHaveLength(0); // the browser's own check stops it
+      await dialog.getByLabel(/Google Play/).fill('someone@example.com');
+      await dialog.getByRole('button', { name: p.testers.submit }).click();
+      await expect(dialog.getByRole('status')).toHaveText(p.testers.err);
+      await expect(dialog.getByRole('button', { name: p.testers.submit })).toBeEnabled(); // it can be tried again
+    });
+
+    test('Escape closes the testers window and gives focus back to the badge', async ({ page }) => {
+      await openTesters(page);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: p.testers.title })).toBeHidden();
+      await expect(page.getByRole('link', { name: p.play })).toBeFocused();
+    });
+
+    test('the testers window fits a small phone, with no sideways scrolling', async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 640 });
+      await openTesters(page);
+      const box = (await page.getByRole('dialog', { name: p.testers.title }).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(360);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+
+    for (const scheme of ['light', 'dark'] as const) {
+      test(`the testers window has no WCAG A/AA violations (${scheme})`, async ({ browser }) => {
+        const ctx = await browser.newContext({ colorScheme: scheme });
+        const page = await ctx.newPage();
+        await openTesters(page);
+        const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+        expect(results.violations).toEqual([]);
+        await ctx.close();
+      });
+    }
 
     test('the sections come in this order: hero, spaced repetition, features, the note, then support', async ({ page }) => {
       await page.goto(p.url);
