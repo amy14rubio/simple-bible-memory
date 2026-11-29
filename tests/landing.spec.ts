@@ -65,10 +65,9 @@ for (const p of PAGES) {
       return sent;
     };
 
-    test('the Google Play badge still carries the Google Play address (it works without JavaScript), and the window links to it too', async ({ page }) => {
-      await openTesters(page);
+    test('the Google Play badge still carries the Google Play address, so it works without JavaScript', async ({ page }) => {
+      await page.goto(p.url);
       await expect(page.getByRole('link', { name: p.play })).toHaveAttribute('href', /play\.google\.com.*app\.simplebiblememory/);
-      await expect(page.getByRole('dialog', { name: p.testers.title }).getByRole('link')).toHaveAttribute('href', /play\.google\.com.*app\.simplebiblememory/);
     });
 
     test('the badge opens the testers window, and a valid email is sent to Formspree', async ({ page }) => {
@@ -80,8 +79,12 @@ for (const p of PAGES) {
       expect(sent).toHaveLength(1);
       expect(sent[0]).toContain('someone@example.com');
       expect(sent[0]).toContain('name="language"');
-      await expect(dialog.getByRole('button', { name: p.testers.submit })).toBeHidden(); // the form is gone, the window can be closed
-      await dialog.getByRole('button', { name: /^(Close|Cerrar)$/ }).last().click();
+      // after sending, the window is the heading and that one sentence (and the X)
+      await expect(dialog.getByRole('button', { name: p.testers.submit })).toBeHidden();
+      await expect(dialog.getByRole('heading', { name: p.testers.title })).toBeVisible();
+      await expect(dialog.locator('.testers-intro')).toBeHidden();
+      await expect(dialog.getByRole('link')).toHaveCount(0);
+      await dialog.getByRole('button', { name: /^(Close|Cerrar)$/ }).click();
       await expect(dialog).toBeHidden();
     });
 

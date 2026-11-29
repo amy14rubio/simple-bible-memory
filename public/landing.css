@@ -1069,23 +1069,24 @@ html:has(dialog[open]) {
 }
 .testers label {
   display: block;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
   font-weight: 500;
 }
+/* the same text field as in the app: a surface-coloured box with a hairline, 1rem text, and no focus box (the caret shows where you are) */
 .testers input[type='email'] {
   box-sizing: border-box;
   width: 100%;
-  min-height: 3rem;
-  padding: 0 0.875rem;
+  padding: 0.75rem 0.875rem;
   border: 1px solid var(--border);
-  border-radius: 0.625rem;
+  border-radius: 0.5rem;
   background: var(--surface);
   color: var(--fg);
   font: inherit;
+  font-size: 1rem;
 }
-.testers input:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
+.testers input[type='email']:focus-visible {
+  outline: none;
 }
 .testers .testers-note {
   margin: 0.75rem 0 1rem;
@@ -1101,13 +1102,18 @@ html:has(dialog[open]) {
 .testers .testers-status:empty {
   display: none;
 }
-.testers-done {
-  margin-top: 1rem;
+.testers .testers-status:focus {
+  outline: none; /* it takes focus from code after sending, to be read out; nothing to ring */
 }
-.testers .testers-already {
-  margin: 1.5rem 0 0;
-  text-align: center;
-  font-size: 0.9375rem;
+/* after sending, the window is the heading and the one sentence, with a little more room at the bottom */
+.testers.sent .testers-intro {
+  display: none;
+}
+.testers.sent {
+  padding-bottom: 2.25rem;
+}
+.testers.sent .testers-status {
+  margin: 0;
 }
 .testers-x {
   position: absolute;

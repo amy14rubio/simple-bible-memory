@@ -129,7 +129,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.document
 <dialog id="testers" class="testers" aria-labelledby="testers-title">
 <button type="button" class="testers-x" data-close aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
 <h2 id="testers-title">The Android app is almost here</h2>
-<p>Simple Bible Memory is in a closed test on Google Play before it opens to everyone. Leave your email and we'll add you within 24 hours, so you can install it and help us test.</p>
+<p class="testers-intro">Simple Bible Memory is in a closed test on Google Play before it opens to everyone. Leave your email and we'll add you within 24 hours, so you can install it and help us test.</p>
 <form class="testers-form" data-ok="You're on the list. Within 24 hours you'll get an email with the link to install the app." data-err="Something went wrong. Please try again, or email amyruth.rubio@gmail.com.">
 <label for="testers-email">Email of your Google Play account</label>
 <input id="testers-email" name="email" type="email" required autocomplete="email" inputmode="email">
@@ -140,8 +140,6 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.document
 <button class="button" type="submit" data-label="Request access" data-sending="Sending…">Request access</button>
 </form>
 <p class="testers-status" role="status"></p>
-<div class="testers-done" hidden><button type="button" class="button secondary" data-close>Close</button></div>
-<p class="testers-already"><a href="https://play.google.com/store/apps/details?id=app.simplebiblememory">Already a tester? Open Google Play</a></p>
 </dialog>
 <script src="/landing.js?v=202611290900" defer></script>
 </body>

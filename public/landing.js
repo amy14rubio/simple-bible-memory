@@ -163,18 +163,18 @@
   if (!link || !dlg || typeof dlg.showModal !== 'function') return;
   var form = dlg.querySelector('.testers-form');
   var status = dlg.querySelector('.testers-status');
-  var done = dlg.querySelector('.testers-done');
+  status.tabIndex = -1;
   var submit = form.querySelector('[type="submit"]');
   var endpoint = function () { return form.dataset.endpoint || TESTERS_ENDPOINT; }; // (a test can set data-endpoint on the form)
   var reset = function () {
-    form.hidden = false; done.hidden = true; status.textContent = '';
+    dlg.classList.remove('sent'); form.hidden = false; status.textContent = '';
     submit.disabled = false; submit.textContent = submit.dataset.label;
   };
   link.addEventListener('click', function (e) {
     if (!endpoint()) return; // not set up yet: follow the link
     e.preventDefault(); reset(); dlg.showModal();
   });
-  Array.prototype.forEach.call(dlg.querySelectorAll('[data-close]'), function (b) { b.addEventListener('click', function () { dlg.close(); }); });
+  dlg.querySelector('[data-close]').addEventListener('click', function () { dlg.close(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // a click on the dark area around the window
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -183,8 +183,8 @@
     fetch(endpoint(), { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form) })
       .then(function (r) { if (!r.ok) throw new Error('rejected'); })
       .then(function () {
-        form.hidden = true; done.hidden = false; status.textContent = form.dataset.ok;
-        done.querySelector('button').focus();
+        dlg.classList.add('sent'); form.hidden = true; status.textContent = form.dataset.ok; // the window then shows only this sentence
+        status.focus(); // focus was on the button that just went away; this reads the sentence out and keeps the keyboard inside the window
       })
       .catch(function () {
         status.textContent = form.dataset.err; submit.disabled = false; submit.textContent = submit.dataset.label;
