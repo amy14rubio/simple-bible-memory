@@ -26,7 +26,7 @@
 // Text reveal: hide the headings until landing.js has split them into words (visitors who ask for less motion never get this). If the script is slow or missing, show the text after 2.5 seconds.
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.documentElement.classList.add('reveal-pending'); setTimeout(function () { document.documentElement.classList.remove('reveal-pending'); }, 2500); }
 </script>
-<link rel="stylesheet" href="/landing.css?v=202611290900">
+<link rel="stylesheet" href="/landing.css?v=202612101300">
 <link rel="stylesheet" href="/footer.css?v=202611161300">
 <link rel="alternate" hreflang="en" href="/">
 <link rel="alternate" hreflang="es" href="/es">
@@ -45,7 +45,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.document
 <h1>Memoria Bíblica Simple</h1>
 <p class="lead">Guarda las Escrituras en tu corazón</p>
 <div class="stores">
-<a class="badge" href="https://play.google.com/store/apps/details?id=app.simplebiblememory" data-android-testers><img src="/badges/play-es.png?v=202611102119" alt="Disponible en Google Play" width="574" height="174"></a>
+<a class="badge" href="https://play.google.com/store/apps/details?id=app.simplebiblememory"><img src="/badges/play-es.png?v=202611102119" alt="Disponible en Google Play" width="574" height="174"></a>
 <a class="badge" href="https://apps.apple.com/us/app/simple-bible-memory/id6827304569"><img src="/badges/appstore-es.svg" alt="Descargar en el App Store" width="120" height="40"></a>
 </div>
 </div>
@@ -126,21 +126,6 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.document
 </ul>
 </details>
 </footer>
-<dialog id="testers" class="testers" aria-labelledby="testers-title">
-<button type="button" class="testers-x" data-close aria-label="Cerrar"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-<h2 id="testers-title">La app para Android casi está lista</h2>
-<p class="testers-intro">Memoria Bíblica Simple está en una prueba cerrada en Google Play antes de abrirse a todos. Deja tu correo y te agregaremos en un máximo de 24 horas, para que puedas instalarla y ayudarnos a probarla.</p>
-<form class="testers-form" data-ok="Estás en la lista. En un máximo de 24 horas recibirás un correo con el enlace para instalar la app." data-err="Algo salió mal. Inténtalo de nuevo o escribe a amyruth.rubio@gmail.com.">
-<label for="testers-email">Correo de tu cuenta de Google Play</label>
-<input id="testers-email" name="email" type="email" required autocomplete="email" inputmode="email">
-<div class="testers-honey" aria-hidden="true"><input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>
-<input type="hidden" name="_subject" value="Solicitud de tester de Android">
-<input type="hidden" name="language" value="es">
-<p class="testers-note">Solo usaremos tu correo para agregarte a la prueba y enviarte el enlace de instalación.</p>
-<button class="button" type="submit" data-label="Solicitar acceso" data-sending="Enviando…">Solicitar acceso</button>
-</form>
-<p class="testers-status" role="status"></p>
-</dialog>
-<script src="/landing.js?v=202611290900" defer></script>
+<script src="/landing.js?v=202612101300" defer></script>
 </body>
 </html>

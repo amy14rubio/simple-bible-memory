@@ -26,7 +26,7 @@
 // Text reveal: hide the headings until landing.js has split them into words (visitors who ask for less motion never get this). If the script is slow or missing, show the text after 2.5 seconds.
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.documentElement.classList.add('reveal-pending'); setTimeout(function () { document.documentElement.classList.remove('reveal-pending'); }, 2500); }
 </script>
-<link rel="stylesheet" href="/landing.css?v=202611290900">
+<link rel="stylesheet" href="/landing.css?v=202612101300">
 <link rel="stylesheet" href="/footer.css?v=202611161300">
 <link rel="alternate" hreflang="en" href="/">
 <link rel="alternate" hreflang="es" href="/es">
@@ -45,7 +45,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.document
 <h1>Simple Bible Memory</h1>
 <p class="lead">Learn scripture by heart</p>
 <div class="stores">
-<a class="badge" href="https://play.google.com/store/apps/details?id=app.simplebiblememory" data-android-testers><img src="/badges/play-en.png?v=202611102119" alt="Get it on Google Play" width="574" height="174"></a>
+<a class="badge" href="https://play.google.com/store/apps/details?id=app.simplebiblememory"><img src="/badges/play-en.png?v=202611102119" alt="Get it on Google Play" width="574" height="174"></a>
 <a class="badge" href="https://apps.apple.com/us/app/simple-bible-memory/id6827304569"><img src="/badges/appstore-en.svg" alt="Download on the App Store" width="120" height="40"></a>
 </div>
 </div>
@@ -126,21 +126,6 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { document.document
 </ul>
 </details>
 </footer>
-<dialog id="testers" class="testers" aria-labelledby="testers-title">
-<button type="button" class="testers-x" data-close aria-label="Close"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-<h2 id="testers-title">The Android app is almost here</h2>
-<p class="testers-intro">Simple Bible Memory is in a closed test on Google Play before it opens to everyone. Leave your email and we'll add you within 24 hours, so you can install it and help us test.</p>
-<form class="testers-form" data-ok="You're on the list. Within 24 hours you'll get an email with the link to install the app." data-err="Something went wrong. Please try again, or email amyruth.rubio@gmail.com.">
-<label for="testers-email">Email of your Google Play account</label>
-<input id="testers-email" name="email" type="email" required autocomplete="email" inputmode="email">
-<div class="testers-honey" aria-hidden="true"><input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></div>
-<input type="hidden" name="_subject" value="Android tester request">
-<input type="hidden" name="language" value="en">
-<p class="testers-note">We'll only use your email to add you to the test and send you the install link.</p>
-<button class="button" type="submit" data-label="Request access" data-sending="Sending…">Request access</button>
-</form>
-<p class="testers-status" role="status"></p>
-</dialog>
-<script src="/landing.js?v=202611290900" defer></script>
+<script src="/landing.js?v=202612101300" defer></script>
 </body>
 </html>
