@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resource shrinking removes what it thinks is unused. The reminder icon is looked up by its name at runtime (capacitor.config.ts), so keep it. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_stat_heart" />

@@ -19,3 +19,23 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ---- Simple Bible Memory (R8 is on for release builds) ----
+
+# Our own code is small (the widgets and the bridge plugin), and Android and Capacitor find parts of it by name: the widget classes from the
+# manifest, the plugin and its @PluginMethod methods through reflection. Keep all of it as it is.
+-keep class app.simplebiblememory.** { *; }
+
+# Capacitor plugins (ours and the libraries') are looked up by their annotations at runtime, and their methods are called from JavaScript.
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * {
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+    @com.getcapacitor.PluginMethod public <methods>;
+}
+
+# Keep file names and line numbers in crash reports (Play Console turns them back into readable names with the mapping file).
+-keepattributes SourceFile,LineNumberTable,*Annotation*
+-renamesourcefileattribute SourceFile
+
+# The Firebase auth plugin has optional Facebook sign-in code. The app doesn't use Facebook, so its library isn't included; ignore the missing classes.
+-dontwarn com.facebook.**
