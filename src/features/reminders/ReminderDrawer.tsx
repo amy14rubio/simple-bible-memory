@@ -11,6 +11,9 @@ import { weekdayName } from './format';
 /** How long after the last key press a typed message is saved (the time, repeat and day are saved at once). */
 export const MESSAGE_SAVE_MS = 600;
 
+/** Spanish names the days in lower case ("domingo"), which suits a sentence but not a list of choices. */
+const capitalized = (word: string): string => word.charAt(0).toLocaleUpperCase() + word.slice(1);
+
 /**
  * Where one reminder is set up: how often, at what time, and what it says.
  * A reminder that already exists is saved as it is changed (the time, repeat and day at once; the message a moment after typing stops, and when the
@@ -80,7 +83,7 @@ export function ReminderDrawer({ reminder, isNew, onChange, onAdd, onDelete, onC
                 <FormRow label={t('reminders.day')}>
                   {(id) => (
                     <select id={id} value={r.weekday} onChange={(e) => set({ weekday: Number(e.target.value) })} className={`${rowInput} border-0`}>
-                      {[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{weekdayName(language, d)}</option>)}
+                      {[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{capitalized(weekdayName(language, d))}</option>)}
                     </select>
                   )}
                 </FormRow>

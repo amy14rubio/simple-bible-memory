@@ -15,8 +15,8 @@ android {
         applicationId "app.simplebiblememory"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 13
-        versionName "1.11"
+        versionCode 15
+        versionName "1.12"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -45,7 +45,11 @@ android {
             if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
             }
-            minifyEnabled false
+            // R8 shrinks and obfuscates the code (the libraries' unused parts are removed, which brings the code well under Google Play's
+            // 10 MB DEX threshold) and writes the mapping file Play Console uses to read crash reports. shrinkResources drops unused resources.
+            // The rules that keep what Android loads by name are in proguard-rules.pro.
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
