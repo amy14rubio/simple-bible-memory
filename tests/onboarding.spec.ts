@@ -6,8 +6,8 @@ import { createDeck } from './helpers';
 const forceTour = (page: Page) => page.addInitScript(() => localStorage.setItem('sbm-force-onboarding', '1'));
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const next = (page: Page) => page.getByRole('button', { name: 'Next' });
-/** After the tour, the hands-on walkthrough is offered (see walkthrough.spec.ts): not now. */
-const notNow = (page: Page, name = 'Not now') => page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+/** After the tour, the hands-on walkthrough starts (see walkthrough.spec.ts): close it. */
+const closeWalkthrough = (page: Page, name = 'Close') => page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
 
 test.describe('first launch', () => {
   test.beforeEach(({ page }) => forceTour(page));
@@ -63,7 +63,7 @@ test.describe('first launch', () => {
   test('the starter collection is a normal deck: it has the verses, can be studied, and stays deleted once deleted', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Skip' }).click();
-    await notNow(page);
+    await closeWalkthrough(page);
     await page.getByText('Starter collection!').click();
     await expect(page.getByText('5 cards to study today.')).toBeVisible(); // 26 study cards, the first 5 new ones for today
     await page.getByRole('button', { name: 'Collection actions' }).click();
@@ -124,7 +124,7 @@ test.describe('in Spanish', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Omitir' }).click();
     await expect(page.getByText('¡Primera carpeta!')).toBeVisible();
-    await notNow(page, 'Ahora no');
+    await closeWalkthrough(page, 'Cerrar');
     await page.getByText('¡Primera carpeta!').click();
     await page.getByRole('button', { name: 'Acciones de la carpeta' }).click();
     await page.getByRole('dialog').getByRole('link', { name: 'Ver tarjetas' }).click();

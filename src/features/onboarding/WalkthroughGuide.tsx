@@ -35,9 +35,9 @@ export function WalkthroughGuide({ creating }: { creating: boolean }) {
       if (!names) return;
       const found = names.find(onScreen) ?? null;
       setTarget(found);
+      if (!found && phase === 'create' && pathname !== '/' && phaseOnScreen(phase, pathname) === phase) { navigate('/'); return; } // on a phone the + is only on the home screen
       if (!found && Date.now() - since > GIVE_UP_MS) {
         if (phase === 'open' || phase === 'mode') { setWalkthrough('create'); navigate('/'); }
-        else if (phase === 'create' && pathname !== '/') navigate('/');
         else if (phase === 'answer') setWalkthrough('answering');
         else if (phase === 'add' || phase === 'create') setWalkthrough('done');
       }
@@ -50,8 +50,7 @@ export function WalkthroughGuide({ creating }: { creating: boolean }) {
   if (!phase || creating || pathname === '/welcome') return null;
   const end = () => setWalkthrough(null);
 
-  if (phase === 'offer') return <CoachNote title="walk.offer.title" body="walk.offer.body" action="walk.offer.start" onAction={() => setWalkthrough('open')} second="walk.offer.later" onClose={end} />;
-  if (phase === 'rated') return <CoachNote title="walk.rated.title" body="walk.rated.body" action="onboarding.next" onAction={() => { setWalkthrough('create'); navigate('/'); }} onClose={end} />;
+  if (phase === 'rated') return <CoachNote title="walk.rated.title" body="walk.rated.body" action="coach.add.done" onAction={() => setWalkthrough('practicing')} onClose={end} />;
   if (phase === 'done') return <CoachNote title="walk.done.title" body="walk.done.body" action="coach.add.done" onAction={end} onClose={end} />;
   if (!target) return null;
 

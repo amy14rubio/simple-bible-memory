@@ -88,6 +88,12 @@ test('statistics: the first time, a short note says what the numbers are for; th
   await page.goto('/#/stats');
   const note = page.getByRole('dialog', { name: 'Your progress' });
   await expect(note).toContainText('They help you see how well the verses are sticking.');
+  await page.waitForTimeout(400);
+  const box = (await note.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(10); // in the middle of the screen, pointing at nothing
+  expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(10);
+  await expect(page.locator('#coach-hole')).toHaveCount(0);
   await note.getByRole('button', { name: 'Got it' }).click();
   await expect(note).toHaveCount(0);
   await page.reload();

@@ -90,7 +90,7 @@ export function StatisticsPage() {
       <AppBar back={back} titleSlot={title} actions={<IconButton label={t('coach.stats.replay')} onClick={coach.start}><CircleHelp size={22} aria-hidden /></IconButton>} />
       {coach.open && <StatsCoach onClose={coach.close} />}
       <Page className="space-y-4">
-        <dl data-coach="summary" aria-label={t('stats.summary')} className="grid grid-cols-2 gap-x-6 gap-y-8 rounded-3xl bg-panel px-5 py-8 text-center">
+        <dl aria-label={t('stats.summary')} className="grid grid-cols-2 gap-x-6 gap-y-8 rounded-3xl bg-panel px-5 py-8 text-center">
           {headline.map(([label, n]) => (
             <div key={label}>
               <dd className="font-serif text-5xl font-medium tracking-tight">{n}</dd>

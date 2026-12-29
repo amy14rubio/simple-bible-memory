@@ -282,6 +282,7 @@ for (const lang of ['en', 'es'] as const) {
         await p.addInitScript(() => localStorage.setItem('sbm-force-onboarding', '1'));
         await p.goto('/');
         await p.getByRole('button', { name: T('onboarding.skip') }).click();
+        await p.getByRole('button', { name: T('common.close') }).click(); // the walkthrough that starts by itself
         await p.getByRole('link', { name: new RegExp(T('starter.title')) }).waitFor();
         await p.waitForTimeout(600);
       },

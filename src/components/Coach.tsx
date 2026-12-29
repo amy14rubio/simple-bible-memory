@@ -52,9 +52,6 @@ export const INTERLINEAR_STEPS: CoachStep[] = [
   { anchor: 'row', title: 'coach.interlinear.row.title', body: 'coach.interlinear.row.body' },
 ];
 
-/** Statistics: one short note about what the numbers are for. */
-export const STATS_STEPS: CoachStep[] = [{ anchor: 'summary', title: 'coach.stats.title', body: 'coach.stats.body' }];
-
 /** The box that scrolls the element (the page itself, unless something around it has its own scrolling). */
 const scrollParent = (el: HTMLElement): Element => {
   for (let p = el.parentElement; p; p = p.parentElement) {
@@ -126,8 +123,8 @@ export function SettingsCoach({ onClose }: { onClose: () => void }) {
   }, [close]);
   return <Coach form="settings-page" all={SETTINGS_STEPS} resumeKey="settings" doneLabel="coach.add.done" onClose={close} />;
 }
-/** A guide's note in the middle of the screen, for what is not about one button. `second` is a quieter button that closes it, next to the main one. */
-export function CoachNote({ title, body, action, onAction, second, onClose }: { title: MessageKey; body: MessageKey; action: MessageKey; onAction: () => void; second?: MessageKey; onClose: () => void }) {
+/** A guide's note in the middle of the screen, for what is not about one button. */
+export function CoachNote({ title, body, action, onAction, onClose }: { title: MessageKey; body: MessageKey; action: MessageKey; onAction: () => void; onClose: () => void }) {
   const { t } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -142,10 +139,7 @@ export function CoachNote({ title, body, action, onAction, second, onClose }: { 
           <h2 id="coach-title" className="font-serif text-lg font-medium leading-tight">{t(title)}</h2>
           <p id="coach-body" className="text-[0.9375rem] leading-snug text-muted">{t(body)}</p>
         </div>
-        <div className="space-y-2">
-          <Button autoFocus className="w-full" onClick={onAction}>{t(action)}</Button>
-          {second && <Button variant="ghost" className="w-full text-muted" onClick={onClose}>{t(second)}</Button>}
-        </div>
+        <Button autoFocus className="w-full" onClick={onAction}>{t(action)}</Button>
       </div>
     </div>,
     document.body,
@@ -153,7 +147,8 @@ export function CoachNote({ title, body, action, onAction, second, onClose }: { 
 }
 export const FlashcardCoach = ({ onClose }: { onClose: () => void }) => <CoachNote title="coach.flashcard.reveal.title" body="coach.flashcard.reveal.body" action="coach.add.done" onAction={onClose} onClose={onClose} />;
 export const InterlinearCoach = ({ onClose }: { onClose: () => void }) => <Coach form="interlinear-page" all={INTERLINEAR_STEPS} doneLabel="coach.add.done" onClose={onClose} />;
-export const StatsCoach = ({ onClose }: { onClose: () => void }) => <Coach form="" all={STATS_STEPS} doneLabel="coach.add.done" onClose={onClose} />;
+/** Statistics: one short note about what the numbers are for, not about any one of them. */
+export const StatsCoach = ({ onClose }: { onClose: () => void }) => <CoachNote title="coach.stats.title" body="coach.stats.body" action="coach.add.done" onAction={onClose} onClose={onClose} />;
 export const DeckCoach = ({ onClose }: { onClose: () => void }) => <Coach form="deck-form" all={DECK_STEPS} doneLabel="coach.add.done" onClose={onClose} />;
 
 /** One step of the walkthrough (see features/onboarding/walkthrough.ts): it points at one real button anywhere on the screen. */

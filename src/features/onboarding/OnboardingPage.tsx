@@ -34,7 +34,7 @@ export function OnboardingPage() {
     const first = !(await settings.get<boolean>(ONBOARDING_DONE));
     await settings.set(ONBOARDING_DONE, true);
     if (first && (await decks.list()).length === 0) await addStarterDeck({ decks, cards, settings }, language).catch(() => undefined);
-    setWalkthrough('offer'); // the slides show the idea; next, they can try it for real
+    setWalkthrough('open'); // the slides show the idea; next, they try it for real
     navigate('/', { replace: true });
   };
   const go = (to: number) => setStep(Math.min(Math.max(to, 0), ONBOARDING_CARDS.length - 1));
