@@ -13,6 +13,7 @@ import { DeckMenu } from './DeckMenu';
 import { loadCardKinds } from '../study/cardKinds';
 import { loadNewPerDay } from '../study/newPerDay';
 import { translate } from '../../i18n';
+import { walkthroughPhase } from '../onboarding/walkthrough';
 import { useI18n } from '../../i18n/I18nProvider';
 
 const STARTER_TITLES = [translate('en', 'starter.title'), translate('es', 'starter.title')];
@@ -63,10 +64,9 @@ function DeckRow({ d, guide, wide, reordering, onMenu, onHold }: { d: Row; /** T
   return (
     <li
       ref={setNodeRef}
-      data-coach={guide ? 'open-collection' : undefined}
       style={{ transform: CSS.Translate.toString(moved), transition }}
       onPointerDown={(e) => {
-        if (reordering || e.button > 0) return;
+        if (reordering || e.button > 0 || walkthroughPhase()) return; // (the walkthrough asks for a tap here: a slow one must still open the collection)
         press.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => { press.current = null; justHeld.current = true; onHold(); }, LONG_PRESS_MS) };
       }}
       onPointerMove={(e) => { if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > MOVE_TOLERANCE_PX) cancelPress(); }}
@@ -95,6 +95,7 @@ function DeckRow({ d, guide, wide, reordering, onMenu, onHold }: { d: Row; /** T
         <>
           <Link
             to={`/collections/${d.id}`}
+            data-coach={guide ? 'open-collection' : undefined}
             draggable={false}
             onClick={(e) => { if (justHeld.current) { justHeld.current = false; e.preventDefault(); } }}
             className={`${body} hover:bg-surface wide:rounded-l-xl`}

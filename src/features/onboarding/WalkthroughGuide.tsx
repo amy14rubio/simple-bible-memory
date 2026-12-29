@@ -54,19 +54,18 @@ export function WalkthroughGuide({ creating }: { creating: boolean }) {
   if (phase === 'done') return <CoachNote title="walk.done.title" body="walk.done.body" action="coach.add.done" onAction={end} onClose={end} />;
   if (!target) return null;
 
-  /** "Next" does what tapping the highlighted button would do, for someone who would rather keep tapping Next. */
-  const press = () => { const el = onScreen(target); (el?.matches('a, button') ? el : el?.querySelector<HTMLElement>('a, button'))?.click(); };
-  const steps: Partial<Record<WalkthroughPhase, { title: MessageKey; body: MessageKey; onNext: () => void }>> = {
-    open: { title: 'walk.open.title', body: 'walk.open.body', onNext: press },
-    mode: { title: 'walk.mode.title', body: 'walk.mode.body', onNext: press },
+  /** With `onRead` a step explains something and has a Got it button; without it, the step is done by tapping the highlighted button itself. */
+  const steps: Partial<Record<WalkthroughPhase, { title: MessageKey; body: MessageKey; onRead?: () => void }>> = {
+    open: { title: 'walk.open.title', body: 'walk.open.body' },
+    mode: { title: 'walk.mode.title', body: 'walk.mode.body' },
     answer: target === 'word-bank'
-      ? { title: 'walk.word.title', body: 'walk.word.body', onNext: () => setWalkthrough('answering') }
-      : { title: 'walk.verse.title', body: 'walk.verse.body', onNext: () => setWalkthrough('answering') },
-    rate: { title: 'walk.rate.title', body: 'walk.rate.body', onNext: () => setWalkthrough('rating') },
-    create: { title: 'walk.create.title', body: 'walk.create.body', onNext: press },
-    add: { title: 'walk.add.title', body: 'walk.add.body', onNext: press },
+      ? { title: 'walk.word.title', body: 'walk.word.body', onRead: () => setWalkthrough('answering') }
+      : { title: 'walk.verse.title', body: 'walk.verse.body', onRead: () => setWalkthrough('answering') },
+    rate: { title: 'walk.rate.title', body: 'walk.rate.body', onRead: () => setWalkthrough('rating') },
+    create: { title: 'walk.create.title', body: 'walk.create.body' },
+    add: { title: 'walk.add.title', body: 'walk.add.body' },
   };
   const step = steps[phase];
   // (keyed by where it points, so each step measures its own button from the start)
-  return step ? <Spotlight key={`${phase}:${target}`} anchor={target} title={step.title} body={step.body} doneLabel={phase === 'answer' || phase === 'rate' ? 'coach.add.done' : 'onboarding.next'} onDone={step.onNext} onClose={end} /> : null;
+  return step ? <Spotlight key={`${phase}:${target}`} anchor={target} title={step.title} body={step.body} doneLabel={step.onRead && 'coach.add.done'} onDone={step.onRead} onClose={end} /> : null;
 }

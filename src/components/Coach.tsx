@@ -151,8 +151,11 @@ export const InterlinearCoach = ({ onClose }: { onClose: () => void }) => <Coach
 export const StatsCoach = ({ onClose }: { onClose: () => void }) => <CoachNote title="coach.stats.title" body="coach.stats.body" action="coach.add.done" onAction={onClose} onClose={onClose} />;
 export const DeckCoach = ({ onClose }: { onClose: () => void }) => <Coach form="deck-form" all={DECK_STEPS} doneLabel="coach.add.done" onClose={onClose} />;
 
-/** One step of the walkthrough (see features/onboarding/walkthrough.ts): it points at one real button anywhere on the screen. */
-export const Spotlight = ({ anchor, title, body, doneLabel, onDone, onClose }: CoachStep & { doneLabel: MessageKey; onDone: () => void; onClose: () => void }) => {
+/**
+ * One step of the walkthrough (see features/onboarding/walkthrough.ts): it points at one real button anywhere on the screen. With a `doneLabel` it explains
+ * something, and that button says it was read. Without one it asks for an action: there is no button, and only the highlighted part can be tapped.
+ */
+export const Spotlight = ({ anchor, title, body, doneLabel, onDone, onClose }: CoachStep & { doneLabel?: MessageKey; onDone?: () => void; onClose: () => void }) => {
   const all = useMemo(() => [{ anchor, title, body }], [anchor, title, body]);
   return <Coach form="" all={all} doneLabel={doneLabel} onDone={onDone} onClose={onClose} />;
 };
@@ -167,7 +170,7 @@ function Coach(props: Parameters<typeof CoachSteps>[0]) {
   return ready ? createPortal(<CoachSteps {...props} />, document.body) : null;
 }
 
-function CoachSteps({ form, all, autofill, doneLabel, onDone, onClose, resumeKey }: { form: string; all: CoachStep[]; autofill?: boolean; doneLabel: MessageKey; /** The last button, when it does more than close the guide. */ onDone?: () => void; onClose: () => void; resumeKey?: string }) {
+function CoachSteps({ form, all, autofill, doneLabel, onDone, onClose, resumeKey }: { form: string; all: CoachStep[]; autofill?: boolean; /** Left out: the step is done by tapping the highlighted part, and nothing else can be tapped. */ doneLabel?: MessageKey; /** The last button, when it does more than close the guide. */ onDone?: () => void; onClose: () => void; resumeKey?: string }) {
   const { t } = useI18n();
   // Which steps there are follows the screen: a field that is not there is left out, and so is the advice for the other Autofill setting.
   const steps = all.filter((s) => (s.autofill === undefined || s.autofill === autofill) && find(form, s.anchor));
@@ -223,7 +226,8 @@ function CoachSteps({ form, all, autofill, doneLabel, onDone, onClose, resumeKey
   }, [rect, tipHeight, step, form]);
 
   // After a step change the button takes focus (so a screen reader reads the new step, and a keyboard opened by the verse box closes).
-  useEffect(() => { tip.current?.querySelector<HTMLButtonElement>('button:last-of-type')?.focus({ preventScroll: true }); }, [i, rect === null]);
+  // (With no button to press, the note itself takes it.)
+  useEffect(() => { (doneLabel ? tip.current?.querySelector<HTMLButtonElement>('button:last-of-type') : tip.current)?.focus({ preventScroll: true }); }, [i, rect === null, doneLabel]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -249,12 +253,21 @@ function CoachSteps({ form, all, autofill, doneLabel, onDone, onClose, resumeKey
         </defs>
         <rect width="100%" height="100%" fill="rgba(0,0,0,0.55)" mask="url(#coach-hole)" />
       </svg>
+      {!doneLabel && ( // four clear panes around the hole take the taps meant for anything else
+        <div aria-hidden data-coach-block>
+          <div className="fixed inset-x-0 top-0 z-40" style={{ height: Math.max(0, rect.top - pad) }} />
+          <div className="fixed inset-x-0 bottom-0 z-40" style={{ top: rect.bottom + pad }} />
+          <div className="fixed left-0 z-40" style={{ top: rect.top - pad, height: rect.height + pad * 2, width: Math.max(0, rect.left) }} />
+          <div className="fixed right-0 z-40" style={{ top: rect.top - pad, height: rect.height + pad * 2, left: rect.right }} />
+        </div>
+      )}
       <div
         ref={tip}
+        tabIndex={-1}
         role="dialog"
         aria-labelledby="coach-title"
         aria-describedby="coach-body"
-        className="coach-fade fixed left-1/2 z-50 w-[min(21rem,calc(100vw-2rem))] -translate-x-1/2 space-y-5 rounded-2xl border border-border bg-background px-5 pb-5 pt-6 shadow-lg"
+        className="coach-fade fixed left-1/2 z-50 w-[min(21rem,calc(100vw-2rem))] -translate-x-1/2 space-y-5 rounded-2xl border border-border bg-background px-5 pb-5 pt-6 shadow-lg outline-none"
         style={{ top }}
       >
         <IconButton label={t('common.close')} onClick={onClose} className="absolute right-2 top-2"><X size={20} aria-hidden /></IconButton>
@@ -263,9 +276,11 @@ function CoachSteps({ form, all, autofill, doneLabel, onDone, onClose, resumeKey
           <h2 id="coach-title" className="font-serif text-lg font-medium leading-tight">{t(step.title)}</h2>
           <p id="coach-body" className="text-[0.9375rem] leading-snug text-muted">{t(step.body)}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button className="flex-1" onClick={() => (last ? (onDone ?? onClose)() : setI(i + 1))}>{last ? t(doneLabel) : t('onboarding.next')}</Button>
-        </div>
+        {doneLabel && (
+          <div className="flex items-center gap-2">
+            <Button className="flex-1" onClick={() => (last ? (onDone ?? onClose)() : setI(i + 1))}>{last ? t(doneLabel) : t('onboarding.next')}</Button>
+          </div>
+        )}
       </div>
     </>
   );

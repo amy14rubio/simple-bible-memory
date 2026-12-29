@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 /** The hands-on walkthrough, which starts after the welcome tour. It goes from screen to screen, pointing at the real buttons. */
@@ -15,6 +15,9 @@ async function begin(page: Page) {
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(title(page)).toHaveText('Open a collection'); // straight to the first step
 }
+
+/** The step is done by tapping what it points at: its only button is the X. */
+const actionOnly = async (page: Page) => { await expect(guide(page).getByRole('button')).toHaveCount(1); await expect(guide(page).getByRole('button', { name: 'Close' })).toBeVisible(); };
 
 /** Answers the card on the screen, whichever kind it is, with the guide's note put away first. */
 async function answerCard(page: Page) {
@@ -59,6 +62,7 @@ for (const [screen, viewport] of [['a phone', { width: 390, height: 800 }], ['a 
     await inHeader(page, 'Save').click();
 
     await expect(title(page)).toHaveText('Now add a verse');
+    await actionOnly(page);
     await page.getByRole('link', { name: 'New card' }).click();
     await expect(title(page)).toHaveText('Choose a collection'); // the form's own guide
     await press(page, 'Close');
@@ -69,13 +73,22 @@ for (const [screen, viewport] of [['a phone', { width: 390, height: 800 }], ['a 
   });
 }
 
-test('Next does the same as tapping the highlighted button, and forms seen before show their guide again', async ({ page }) => {
+test('a step that asks for an action has no button and lets only the highlighted part be tapped; forms seen before show their guide again', async ({ page }) => {
   await page.goto('/#/collections/new');
   await press(page, 'Close'); // the New collection guide has been seen
   await begin(page);
-  await press(page, 'Next');
+  await actionOnly(page);
+  const tapCentre = async (l: Locator) => { const b = (await l.boundingBox())!; await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+  await tapCentre(page.getByRole('button', { name: /^Actions for Starter/ })); // all these are out of reach
+  await tapCentre(page.getByRole('link', { name: 'Settings' }));
+  await tapCentre(page.getByRole('link', { name: 'Statistics' }));
+  await tapCentre(page.getByRole('button', { name: 'Add', exact: true }));
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.getByRole('link', { name: /Starter collection!/ }).click({ delay: 900 }); // a slow press opens it too, it does not start reordering
   await expect(title(page)).toHaveText('Choose how to practice');
-  await press(page, 'Next');
+  await actionOnly(page);
+  await tapCentre(page.getByRole('link', { name: /^Blanks/ }));
   await answerCard(page);
   await press(page, 'Got it'); // the grading note
   await expect(guide(page)).toHaveCount(0);
@@ -83,7 +96,8 @@ test('Next does the same as tapping the highlighted button, and forms seen befor
   await press(page, 'Got it');
   await page.getByRole('link', { name: 'Exit study' }).click();
   await expect(title(page)).toHaveText('Make a collection');
-  await press(page, 'Next');
+  await actionOnly(page);
+  await tapCentre(page.getByRole('button', { name: 'Add', exact: true }));
   await page.getByRole('dialog').getByRole('button', { name: 'New collection' }).click();
   await expect(title(page)).toHaveText('Name your collection');
   await press(page, 'Close');
@@ -142,9 +156,9 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto('/');
     await page.getByRole('button', { name: 'Skip' }).click();
     await check('Open a collection');
-    await press(page, 'Next');
+    await page.getByRole('link', { name: /Starter collection!/ }).click();
     await check('Choose how to practice');
-    await press(page, 'Next');
+    await page.getByRole('link', { name: /^Blanks/ }).click();
     await check(/Fill in the blanks|Which verse is it\?/);
     await answerCard(page);
     await check('How well did you know it?');
