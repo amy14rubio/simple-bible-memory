@@ -1,5 +1,5 @@
 import type { Database, SqlValue } from '../database/Database';
-import { SETTING_KEYS, itemKey, makeItem, type Doc, type Entity, type Item } from '../../domain/account/items';
+import { SETTING_KEYS, STARTED_KEY, itemKey, makeItem, type Doc, type Entity, type Item } from '../../domain/account/items';
 import type { RemoteItem } from '../../features/account/types';
 
 type Row = Record<string, SqlValue>;
@@ -40,6 +40,8 @@ export interface AccountRepository {
   hasDecks(): Promise<boolean>;
   /** Removes every deck, card and schedule from this device (and what was agreed). Settings stay. */
   wipe(): Promise<void>;
+  /** Forgets the day the person started (it belonged to whoever used this device before). */
+  forgetStart(): Promise<void>;
 }
 
 export function createAccountRepository(db: Database): AccountRepository {
@@ -258,8 +260,11 @@ export function createAccountRepository(db: Database): AccountRepository {
         await tx.run('DELETE FROM sync_tombstones');
         await tx.run('DELETE FROM account_sync_state');
         await tx.run("DELETE FROM account_sync_meta WHERE key LIKE 'parked~%'");
+        await tx.run('DELETE FROM settings WHERE key = ?', [STARTED_KEY]);
       });
     },
+
+    async forgetStart() { await db.run('DELETE FROM settings WHERE key = ?', [STARTED_KEY]); },
   };
 }
 

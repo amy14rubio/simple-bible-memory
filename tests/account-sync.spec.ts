@@ -180,3 +180,14 @@ test('several refused cards are listed as bullets, and the account line counts t
   await expect(region.getByText('3 cards could not be backed up.', { exact: true })).toBeVisible();
   await expect(region.getByRole('listitem')).toHaveCount(3);
 });
+
+test('days since starting counts from the day the account was made, on a new device too', async ({ page }) => {
+  await createDeck(page, 'Psalms');
+  await page.goto('/#/stats');
+  const days = page.getByText('Days since starting').locator('..').locator('dd');
+  await expect(days).toHaveText('0'); // first opened today
+  await setFake(page, { accountCreatedAt: Date.now() - 40 * 86_400_000 });
+  await signInFromSettings(page);
+  await page.goto('/#/stats');
+  await expect(days).toHaveText('40');
+});

@@ -196,6 +196,7 @@ describe('only well-formed things are accepted', () => {
     await assertSucceeds(put('setting~card_kinds', s('card_kinds', 'both')));
     await assertSucceeds(put('setting~new_cards_per_day', s('new_cards_per_day', 20)));
     await assertSucceeds(put('setting~terms_accepted', s('terms_accepted', 1))); // having agreed to the community rules (the version) follows the account
+    await assertSucceeds(put('setting~started_at', s('started_at', 1_700_000_000_000))); // the day the person started
     await assertFails(put('setting~terms_accepted', s('terms_accepted', { v: 1 })));
     await assertFails(put('setting~theme', s('theme', 'dark'))); // looks stay on the device
     await assertFails(put('setting~card_kinds', s('card_kinds', { a: 1 })));

@@ -17,6 +17,12 @@ export async function loadStatsData(settings: ReturnType<typeof useRepositories>
   return { list: await decks.list(), kinds, overview: await stats.overview(scope === ALL ? null : scope, kinds) };
 }
 
+/** Notes today as a day the person already uses the app: the first time, it is the day "Days since starting" counts from (unless their account or first review is older). */
+export function useStartDay() {
+  const { stats } = useRepositories();
+  useEffect(() => { stats.noteStart(Date.now()).catch(() => {}); }, [stats]);
+}
+
 /** After the app has started and been left alone for a moment, loads the Statistics numbers, so the first visit slides in complete. */
 export function useWarmStats() {
   const { decks, stats, settings } = useRepositories();

@@ -230,7 +230,7 @@ export function createAccountSync({ repo, backend, announce, online = () => (typ
       if (owner === next) return 'ready';
       if (owner === undefined || !(await repo.hasDecks())) {
         // First time here, or nothing on the device to mix up: link it to this account.
-        if (owner !== undefined) await repo.resetAgreed();
+        if (owner !== undefined) { await repo.resetAgreed(); await repo.forgetStart(); }
         await repo.setMeta('owner', next);
         return 'ready';
       }

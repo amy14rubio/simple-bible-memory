@@ -12,8 +12,17 @@ export const ENTITY_ORDER: Entity[] = ['deck', 'card', 'schedule', 'setting'];
 /**
  * Only study settings follow the account (how the app looks, in theme, font and language, stays per device), and so does having agreed to
  * the community rules (`terms_accepted`: the rules version agreed to; the item's own date says when), so signing in on a new phone does not ask again.
+ * `started_at` is the day the person started (see below), so "Days since starting" is the same on every device.
  */
-export const SETTING_KEYS = ['new_cards_per_day', 'card_kinds', 'blank_difficulty', 'terms_accepted'] as const;
+export const SETTING_KEYS = ['new_cards_per_day', 'card_kinds', 'blank_difficulty', 'terms_accepted', 'started_at'] as const;
+
+/**
+ * When the person started (ms). Between two devices the EARLIEST must win, not the one saved last. Items are settled by `updatedAt` (the larger wins, here
+ * and in the account's own rules), so this one's `updatedAt` is not a clock time: it counts back from a fixed day, and an earlier start is a larger number.
+ */
+export const STARTED_KEY = 'started_at';
+const FAR_AHEAD = Date.UTC(2100, 0, 1);
+export const startedUpdatedAt = (startedAt: number): number => FAR_AHEAD - startedAt;
 export const CARD_KINDS = ['recall', 'identify'] as const;
 
 /**

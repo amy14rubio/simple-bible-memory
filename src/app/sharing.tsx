@@ -39,11 +39,11 @@ const Ctx = createContext<SharingValue | null>(null);
  * is already published). Once signed in, every edit to a published deck is sent automatically in the background.
  */
 export function SharingProvider({ children }: { children: ReactNode }) {
-  const { sharing, account: accountRepo, settings } = useRepositories();
+  const { sharing, account: accountRepo, settings, stats } = useRepositories();
   const available = useMemo(() => sharingAvailable(), []);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authLoaded, setAuthLoaded] = useState(false);
-  const [pendingSwitch, setPendingSwitch] = useState<{ uid: string; email: string | null } | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<{ uid: string; email: string | null; createdAt?: number } | null>(null);
   const [version, bump] = useState(0); // goes up whenever a deck's sync status changes, so screens showing it update
   const userRef = useRef<AuthUser | null>(null);
   const backends = useRef<Backends>(undefined);
@@ -95,14 +95,18 @@ export function SharingProvider({ children }: { children: ReactNode }) {
         if (u) {
           void engine.syncAll(); // signing in catches up on anything that was waiting
           // Back up the person's own data too, unless this device holds decks from another account: then they choose first.
-          void account.prepare(u.uid).then((r) => { if (r === 'ready') void account.start(u.uid); else setPendingSwitch({ uid: u.uid, email: u.email }); });
+          void account.prepare(u.uid).then(async (r) => {
+            if (r !== 'ready') { setPendingSwitch({ uid: u.uid, email: u.email, createdAt: u.createdAt }); return; }
+            if (u.createdAt) await stats.noteStart(u.createdAt).catch(() => undefined); // "Days since starting" counts from the day the account was made
+            await account.start(u.uid);
+          });
         } else {
           account.stop();
           setPendingSwitch(null);
         }
       });
     }).catch(() => { loading.current = false; });
-  }, [available, engine, account]);
+  }, [available, engine, account, stats]);
 
   // Published decks already exist, or this device is linked to an account: sign-in is needed to keep them up to date, so load it.
   useEffect(() => {
@@ -176,10 +180,11 @@ export function SharingProvider({ children }: { children: ReactNode }) {
         return;
       }
       await account.resolve(pending.uid, choice);
+      if (pending.createdAt) await stats.noteStart(pending.createdAt).catch(() => undefined);
       announceDatabaseWrite(); // 'replace' emptied this device: screens refresh
       await account.start(pending.uid);
     },
-  }), [available, user, authLoaded, ensureLoaded, engine, sharing, version, accountStatus, pendingSwitch, account]);
+  }), [available, user, authLoaded, ensureLoaded, engine, sharing, version, accountStatus, pendingSwitch, account, stats]);
 
   return <Ctx value={value}>{children}</Ctx>;
 }

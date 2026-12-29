@@ -17,6 +17,8 @@ interface State {
   licensedSwitch?: unknown;
   /** Tests: which account the next sign-in is (default one account). */
   nextUid?: string;
+  /** Tests: when the account the next sign-in uses was made. */
+  accountCreatedAt?: number;
   offline: boolean;
 }
 
@@ -43,7 +45,7 @@ export function createFakeBackends(): { auth: AuthBackend; cloud: CloudBackend; 
     subscribe(cb) { listeners.add(cb); setTimeout(() => cb(load().user), 0); return () => { listeners.delete(cb); }; },
     async signInWithGoogle() {
       const s = load();
-      s.user = { uid: s.nextUid ?? 'fake-user', email: `${s.nextUid ?? 'reader'}@example.com`, displayName: s.nextUid ?? 'Reader' };
+      s.user = { uid: s.nextUid ?? 'fake-user', email: `${s.nextUid ?? 'reader'}@example.com`, displayName: s.nextUid ?? 'Reader', createdAt: s.accountCreatedAt };
       save(s);
       emit(s.user);
       return s.user;

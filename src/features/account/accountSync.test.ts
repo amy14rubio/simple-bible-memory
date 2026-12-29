@@ -5,6 +5,7 @@ import { createCardRepository } from '../../data/repositories/cardRepository';
 import { createSettingsRepository } from '../../data/repositories/settingsRepository';
 import { createAccountRepository } from '../../data/repositories/accountRepository';
 import { createSharingRepository } from '../../data/repositories/sharingRepository';
+import { createStatsRepository } from '../../data/repositories/statsRepository';
 import type { Database } from '../../data/database/Database';
 import { createAccountSync, type AccountSync } from './accountSync';
 import { SCHEMA_VERSION } from '../../domain/account/items';
@@ -370,6 +371,46 @@ describe('item formats: an app never damages what a newer app saved', () => {
     await newer.decks.delete(deck.id);
     await settle(A, newer);
     expect(await titles(A)).toEqual([]);
+  });
+});
+
+describe('the day the person started follows the account, and the earliest day wins', () => {
+  const DAY = 86_400_000;
+  const JUNE = Date.UTC(2026, 5, 1);
+  const start = (d: Device) => d.settings.get<number>('started_at');
+  const note = (d: Device, at: number) => createStatsRepository(d.db).noteStart(at);
+
+  it.each([['the account has the earlier day', 0, 20], ['the new device has it', 20, 0]])('%s', async (_, a, b) => {
+    await note(A, JUNE + a * DAY);
+    await signIn(A);
+    await settle(A);
+    await note(B, JUNE + b * DAY); // opened here first, then signed in
+    await signIn(B);
+    await settle(A, B);
+    expect(await start(A)).toBe(JUNE);
+    expect(await start(B)).toBe(JUNE);
+    expect(cloud.items['amy']!['setting~started_at']).toMatchObject({ data: { value: JUNE } });
+  });
+
+  it("another person's day is not carried into a different account", async () => {
+    await signIn(A);
+    await seedA();
+    await note(A, JUNE);
+    await settle(A);
+    A.sync.stop();
+    signedIn.A = 'bob';
+    expect(await A.sync.prepare('bob')).toBe('ask');
+    await A.sync.resolve('bob', 'replace');
+    expect(await start(A)).toBeUndefined();
+  });
+
+  it('nor when there is nothing on the device to ask about', async () => {
+    await signIn(A);
+    await note(A, JUNE);
+    await settle(A);
+    A.sync.stop();
+    await signIn(A, 'bob');
+    expect(await start(A)).toBeUndefined();
   });
 });
 
