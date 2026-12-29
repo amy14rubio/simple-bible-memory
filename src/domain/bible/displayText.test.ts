@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayText, dropUnpairedQuotes, tidySpacing, withDisplayText } from './displayText';
+import { displayText, dropUnpairedQuotes, tidySpacing, withDisplayText, displayVerses } from './displayText';
 import { STARTER_TEXT } from '../starter/starterText';
 import { tokenize } from '../study/normalize';
 
@@ -75,4 +75,9 @@ it('a card with nothing to change is handed back as it is', () => {
   const card = { id: 'a', verseText: 'Jesus wept.' };
   expect(withDisplayText(card)).toBe(card);
   expect(withDisplayText({ id: 'a', verseText: 'Rejoice!”' })).toEqual({ id: 'a', verseText: 'Rejoice!' });
+});
+
+it('verses kept apart: a quotation that runs from one into the next is a pair, and a mark with no partner in the passage goes', () => {
+  expect(displayVerses(['He said, “Go.', 'Now!” They went.”'])).toEqual(['He said, “Go.', 'Now!” They went.']);
+  expect(displayVerses(['', '“Truly I tell\nyou'])).toEqual(['', 'Truly I tell you']);
 });

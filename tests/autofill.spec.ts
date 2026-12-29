@@ -511,3 +511,19 @@ test.describe('Spanish: the language names in the picker', () => {
     for (const name of all) expect(name.trim(), name).toMatch(/^[^\p{L}]*\p{Lu}/u); // none starts in lower case (the first LETTER: a name may begin with an apostrophe)
   });
 });
+
+test('a looked-up verse has no quotation mark without its partner', async ({ page }) => {
+  const id = await createDeck(page, 'Verses');
+  await newCardForm(page, id);
+  await page.evaluate(() => {
+    (window as unknown as { __fakeYouVersion: { texts: Record<string, string> } }).__fakeYouVersion.texts = {
+      'Acts 4:12': 'There is salvation in no one else, by which we must be saved!”',
+      'John 5:24': '“Most certainly I tell you, he who hears my word has eternal life.',
+    };
+  });
+  await autofillSwitch(page).click();
+  await page.getByLabel('Verse(s)').fill('Acts 4:12');
+  await expect(page.getByRole('textbox', { name: 'Passage' })).toHaveValue('There is salvation in no one else, by which we must be saved!');
+  await page.getByLabel('Verse(s)').fill('John 5:24');
+  await expect(page.getByRole('textbox', { name: 'Passage' })).toHaveValue('Most certainly I tell you, he who hears my word has eternal life.');
+});

@@ -1,4 +1,5 @@
 import { Button, Dialog, ErrorMessage, type ErrorValue } from '../../components/ui';
+import { displayText } from '../../domain/bible/displayText';
 import type { SplitResult } from '../../domain/bible/split';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n';
@@ -39,7 +40,7 @@ export function SplitDialog({ result, lookup = null, licensed = false, studyCard
             {ok.verses.map((v) => (
               <li key={v.verse}>
                 <span className="font-serif font-medium">{v.reference}</span>
-                {v.text && <span className="scripture line-clamp-2 block text-[0.9375rem] leading-normal text-muted">{v.text}</span>}
+                {v.text && <span className="scripture line-clamp-2 block text-[0.9375rem] leading-normal text-muted">{displayText(v.text)}</span>}
               </li>
             ))}
           </ol>

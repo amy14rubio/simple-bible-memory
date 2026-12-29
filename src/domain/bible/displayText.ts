@@ -1,5 +1,6 @@
 /**
- * How a verse is shown and practiced, as opposed to how it is saved (the saved text is never changed).
+ * How a verse is shown and practiced, as opposed to how it is saved (text someone typed or imported is never changed; a passage that
+ * Autofill looks up is already filled in this way).
  *
  * A Bible's quotation marks belong to whole speeches: Acts 4:12 ends one that opened in verse 8, and John 5:24 opens one that
  * closes chapters later. On its own, such a verse has a mark with no partner, which reads like a typing mistake. So a quotation
@@ -101,6 +102,9 @@ export function tidySpacing(text: string): string {
 
 /** The verse as it is shown and practiced. */
 export const displayText = (text: string): string => dropUnpairedQuotes(tidySpacing(text)).trim();
+
+/** Verses of one passage that are kept apart (each with its own number): a quotation that opens in one and closes in the next is a pair. */
+export const displayVerses = (verses: string[]): string[] => dropUnpairedQuotes(tidySpacing(verses.map((v) => v.replace(/\s*\n\s*/g, ' ')).join('\n'))).split('\n');
 
 /** The same card with its verse as it is shown. */
 export const withDisplayText = <C extends { verseText: string }>(card: C): C => {

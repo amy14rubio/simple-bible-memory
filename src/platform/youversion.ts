@@ -110,6 +110,8 @@ export interface FakeYouVersion {
   failWith: PassageProblem[];
   /** How many verses a whole chapter has in the stand-in (the same for every chapter). Default 6. */
   chapterVerses?: number;
+  /** What to answer for a reference, instead of the made-up text. */
+  texts?: Record<string, string>;
   /** Wait this long before answering (ms). */
   delayMs: number;
 }
@@ -133,7 +135,7 @@ function fakeSource(): PassageSource {
       const problem = state.failWith.shift();
       if (problem) throw new PassageError(problem);
       if (!sourceFor(source.code)) throw new PassageError('not-found');
-      return `Fake ${source.code} text of ${reference}.`;
+      return state.texts?.[reference] ?? `Fake ${source.code} text of ${reference}.`;
     },
   };
 }

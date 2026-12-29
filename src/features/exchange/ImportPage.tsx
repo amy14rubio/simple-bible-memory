@@ -1,3 +1,4 @@
+import { displayText } from '../../domain/bible/displayText';
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileUp } from 'lucide-react';
@@ -178,7 +179,7 @@ export function ImportPage() {
               {mapped.cards.slice(0, 3).map((c, i) => (
                 <div key={i}>
                   <p className="font-serif font-medium">{c.reference}</p>
-                  <p className="scripture line-clamp-2 text-[0.9375rem] leading-normal text-muted">{c.verseText}</p>
+                  <p className="scripture line-clamp-2 text-[0.9375rem] leading-normal text-muted">{displayText(c.verseText)}</p>
                 </div>
               ))}
               <p role="status" className="text-sm text-muted">

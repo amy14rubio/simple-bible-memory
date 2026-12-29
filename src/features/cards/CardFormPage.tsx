@@ -1,3 +1,4 @@
+import { displayText } from '../../domain/bible/displayText';
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Check, CircleHelp } from 'lucide-react';
@@ -56,7 +57,7 @@ function CardForm({ card, decks: deckList, initialDeckId, studyCardsPerVerse }: 
   const navigate = useNavigate();
   const [deckId, setDeckId] = useState(deckList.some((d) => d.id === initialDeckId) ? initialDeckId : deckList[0]!.id);
   const [reference, setReference] = useState(card?.reference ?? '');
-  const [verseText, setVerseText] = useState(card?.verseText ?? '');
+  const [verseText, setVerseText] = useState(card ? (sourceFor(card.translationCode) ? displayText(card.verseText) : card.verseText) : ''); // (looked up: as it is shown; typed by the person: exactly as they typed it)
   const [note, setNote] = useState(card?.note ?? '');
   const [error, setError] = useErrorState();
   const [invalid, setInvalid] = useState<'reference' | 'passage'>();

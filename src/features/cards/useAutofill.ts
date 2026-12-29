@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BibleSource } from '../../domain/bible/sources';
+import { displayText } from '../../domain/bible/displayText';
 import { parseReference } from '../../domain/bible/reference';
 import { getPassageSource, PassageError, type PassageProblem } from '../../platform/youversion';
 
@@ -29,7 +30,7 @@ export function useAutofill({ source, reference, skipFor, onText }: { source: Bi
         const text = await getPassageSource().fetchPassage(source, reference);
         if (stale) return;
         have.current = key;
-        deliver.current(text);
+        deliver.current(displayText(text)); // as it will be shown: no quotation mark without its partner
         setState({ kind: 'ok' });
       } catch (e) {
         if (stale) return;
