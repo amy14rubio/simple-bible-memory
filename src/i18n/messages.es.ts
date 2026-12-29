@@ -536,7 +536,7 @@ export const es: Dictionary = {
     'Tus carpetas, tarjetas, progreso de estudio, historial de repasos y ajustes se guardan en este dispositivo. La app funciona por completo sin una cuenta.',
   'privacy.account.title': 'Si inicias sesión',
   'privacy.account.body':
-    'Inicias sesión con Google. Tus carpetas, tarjetas, calendario de estudio y ajustes de estudio se copian a un espacio privado de tu cuenta (guardado por Google Firebase) para que te sigan a otros dispositivos. Solo tú puedes leerlo. Tu historial de repasos, tema, letra e idioma no se copian. No usamos analítica ni anuncios.',
+    'Inicias sesión con Google. Tus carpetas, tarjetas, calendario de estudio, el día en que empezaste y ajustes de estudio se copian a un espacio privado de tu cuenta (guardado por Google Firebase) para que te sigan a otros dispositivos. Solo tú puedes leerlo. Tu historial de repasos, tema, letra e idioma no se copian. No usamos analítica ni anuncios.',
   'privacy.public.title': 'Carpetas públicas',
   'privacy.public.body':
     'Una carpeta que publicas es visible para todos en Descubrir: su título, descripción, traducción y versículos. Tu nombre y tu correo nunca se muestran, y la nota privada de una tarjeta nunca se publica. Puedes dejar de publicar una carpeta en cualquier momento.',

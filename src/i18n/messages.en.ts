@@ -536,7 +536,7 @@ export const en = {
     'Your collections, cards, study progress, review history and settings are stored on this device. The app works fully without an account.',
   'privacy.account.title': 'If you sign in',
   'privacy.account.body':
-    "You sign in with Google. Your collections, cards, study schedule and study settings are copied to a private area of your account (stored by Google Firebase) so they follow you to other devices. Only you can read it. Your review history, theme, font and language are not copied. We don't use analytics or ads.",
+    "You sign in with Google. Your collections, cards, study schedule, the day you started and study settings are copied to a private area of your account (stored by Google Firebase) so they follow you to other devices. Only you can read it. Your review history, theme, font and language are not copied. We don't use analytics or ads.",
   'privacy.public.title': 'Public collections',
   'privacy.public.body':
     "A collection you publish becomes visible to everyone in Discover: its title, description, translation and verses. Your name and email are never shown, and a card's private note is never published. You can unpublish a collection at any time.",
