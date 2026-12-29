@@ -12,8 +12,10 @@ import { AppBar, ButtonLink, EmptyState, ErrorMessage, IconButton, IconLink, Sea
 import { DeckMenu } from './DeckMenu';
 import { loadCardKinds } from '../study/cardKinds';
 import { loadNewPerDay } from '../study/newPerDay';
+import { translate } from '../../i18n';
 import { useI18n } from '../../i18n/I18nProvider';
 
+const STARTER_TITLES = [translate('en', 'starter.title'), translate('es', 'starter.title')];
 type Row = { id: string; title: string; due: number; cardCount: number };
 
 /** The width where decks sit two to a row (the same as the `wide:` style below). */
@@ -36,7 +38,7 @@ const MOVE_TOLERANCE_PX = 10;
  * One deck in the list. Touch and hold it to start reordering (like pressing and holding a card to select it). While reordering, the
  * row has a handle to drag by, and tapping the deck does nothing, so a deck can never open by accident.
  */
-function DeckRow({ d, wide, reordering, onMenu, onHold }: { d: Row; wide: boolean; reordering: boolean; onMenu: () => void; onHold: () => void }) {
+function DeckRow({ d, guide, wide, reordering, onMenu, onHold }: { d: Row; /** The one the walkthrough points at. */ guide: boolean; wide: boolean; reordering: boolean; onMenu: () => void; onHold: () => void }) {
   const { t } = useI18n();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: d.id, disabled: !reordering, attributes: { roleDescription: t('decks.draggable') } });
   // On a phone the list is one column, so a deck only moves up and down; two to a row it can move both ways.
@@ -61,6 +63,7 @@ function DeckRow({ d, wide, reordering, onMenu, onHold }: { d: Row; wide: boolea
   return (
     <li
       ref={setNodeRef}
+      data-coach={guide ? 'open-collection' : undefined}
       style={{ transform: CSS.Translate.toString(moved), transition }}
       onPointerDown={(e) => {
         if (reordering || e.button > 0) return;
@@ -131,6 +134,9 @@ export function DecksPage() {
 
   const q = query.trim().toLowerCase();
   const shown = ordered?.filter((d) => d.title.toLowerCase().includes(q));
+  // The walkthrough points at the starter collection, or (if it is gone, or done for today) at the first one with something to practice.
+  const ready = ordered?.filter((d) => d.due > 0);
+  const guideTo = (ready?.find((d) => STARTER_TITLES.includes(d.title)) ?? ready?.[0])?.id;
   // A search shows only some decks, so it cannot be used to move them.
   const canReorder = !q && !searching && (ordered?.length ?? 0) > 1;
   // Reordering is a mode, like selecting cards: touch and hold a deck to start it, "Done" (or Back) to leave it.
@@ -239,7 +245,7 @@ export function DecksPage() {
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={{ announcements, screenReaderInstructions: { draggable: t('decks.dragInstructions') } }}>
         <SortableContext items={(shown ?? []).map((d) => d.id)} strategy={wide && shown && shown.length > 1 ? rectSortingStrategy : verticalListSortingStrategy}>
           <ul ref={list} className={`wide:grid wide:gap-3 wide:p-5 ${shown && shown.length > 1 ? 'wide:grid-cols-2' : ''}`}>
-            {shown?.map((d) => <DeckRow key={d.id} d={d} wide={wide} reordering={reordering} onMenu={() => setMenuFor(d)} onHold={() => { if (canReorder) setReordering(true); }} />)}
+            {shown?.map((d) => <DeckRow key={d.id} d={d} guide={d.id === guideTo} wide={wide} reordering={reordering} onMenu={() => setMenuFor(d)} onHold={() => { if (canReorder) setReordering(true); }} />)}
           </ul>
         </SortableContext>
       </DndContext>

@@ -7,6 +7,7 @@ import { useScrollToTop } from './useScrollToTop';
 import { directionOf, prefersReducedMotion } from './motion';
 import { useStartDay, useWarmStats } from '../features/stats/StatisticsPage';
 import { useFirstLaunchTour } from '../features/onboarding/useFirstLaunchTour';
+import { WalkthroughGuide } from '../features/onboarding/WalkthroughGuide';
 import { CreateDrawer } from '../features/create/CreateDrawer';
 import { useReminderSync } from '../features/reminders/useReminderSync';
 import { useWidgetSync } from '../features/widgets/useWidgetSync';
@@ -94,6 +95,7 @@ export function AppShell() {
               <NavLink to="/" end className={tab}><LibraryBig size={22} aria-hidden />{t('nav.decks')}</NavLink>
               <button
                 type="button"
+                data-coach="create"
                 aria-label={t('nav.add')}
                 aria-haspopup="dialog"
                 aria-expanded={creating}
@@ -107,6 +109,7 @@ export function AppShell() {
           </nav>
         )}
       </div>
+      <WalkthroughGuide creating={creating} />
       <AccountSwitchDialog />
       {sidebar && <CreateDrawer open={creating} onOpenChange={setCreating} />}
 

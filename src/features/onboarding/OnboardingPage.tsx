@@ -4,6 +4,7 @@ import { Button } from '../../components/ui';
 import { useRepositories } from '../../app/repositories';
 import { useI18n } from '../../i18n/I18nProvider';
 import { ONBOARDING_CARDS, ONBOARDING_DONE } from './onboarding';
+import { setWalkthrough } from './walkthrough';
 import { addStarterDeck } from './starterDeck';
 import { TourClip } from './TourClip';
 
@@ -33,6 +34,7 @@ export function OnboardingPage() {
     const first = !(await settings.get<boolean>(ONBOARDING_DONE));
     await settings.set(ONBOARDING_DONE, true);
     if (first && (await decks.list()).length === 0) await addStarterDeck({ decks, cards, settings }, language).catch(() => undefined);
+    setWalkthrough('offer'); // the slides show the idea; next, they can try it for real
     navigate('/', { replace: true });
   };
   const go = (to: number) => setStep(Math.min(Math.max(to, 0), ONBOARDING_CARDS.length - 1));

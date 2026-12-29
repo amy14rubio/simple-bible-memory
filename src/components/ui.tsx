@@ -27,9 +27,9 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
 }
 
 /** Same look as Button, for links that navigate. */
-export function ButtonLink({ to, variant = 'primary', className = '', children }: { to: string; variant?: Variant; className?: string; children: ReactNode }) {
+export function ButtonLink({ to, variant = 'primary', className = '', children, 'data-coach': coach }: { to: string; variant?: Variant; className?: string; children: ReactNode; /** The name a guide finds it by. */ 'data-coach'?: string }) {
   return (
-    <Link to={to} className={`press inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-[0.9375rem] font-medium ${variants[variant]} ${className}`}>
+    <Link to={to} data-coach={coach} className={`press inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-[0.9375rem] font-medium ${variants[variant]} ${className}`}>
       {children}
     </Link>
   );

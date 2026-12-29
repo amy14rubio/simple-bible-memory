@@ -151,7 +151,7 @@ export function IdentifyChoice({ card, references, sessionSeed, intervals, onRat
       {picked !== undefined && <AnswerRegion label={correct ? `${t('common.correct')}. ${card.reference}` : t('identify.wrongChoice', { answer: card.reference })} />}
       {/* The options are pinned at the bottom (like the word bank), so a long passage scrolls above them and they never sit against the edge. */}
       <ActionBar>
-        <div role="group" aria-label={t('identify.choose')} aria-describedby={CARD_PROMPT_ID} className="grid max-h-[45dvh] gap-2 overflow-y-auto">
+        <div data-coach="verse-options" role="group" aria-label={t('identify.choose')} aria-describedby={CARD_PROMPT_ID} className="grid max-h-[45dvh] gap-2 overflow-y-auto">
           {choices.map((c) => {
             const isRight = c === card.reference;
             const state = picked === undefined ? 'idle' : isRight ? 'right' : c === picked ? 'wrong' : 'other';

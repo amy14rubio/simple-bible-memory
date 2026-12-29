@@ -24,6 +24,7 @@ export function Sidebar({ onHide, onAdd, adding }: { onHide: () => void; onAdd: 
       </div>
       <button
         type="button"
+        data-coach="create"
         aria-haspopup="dialog"
         aria-expanded={adding}
         onClick={onAdd}

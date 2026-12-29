@@ -120,7 +120,7 @@ export function BlanksMode({ card, sessionSeed, difficulty, deckPassages, interv
           <RatingBar suggested={result.suggestedRating} intervals={intervals} onRate={onRate} />
         ) : (
           <>
-            <div ref={bankBox} tabIndex={-1} role="group" aria-label={t('blanks.bank')} className="flex select-none outline-none [-webkit-touch-callout:none] max-h-[40dvh] flex-wrap justify-center gap-2 overflow-y-auto">
+            <div data-coach="word-bank" ref={bankBox} tabIndex={-1} role="group" aria-label={t('blanks.bank')} className="flex select-none outline-none [-webkit-touch-callout:none] max-h-[40dvh] flex-wrap justify-center gap-2 overflow-y-auto">
               {bank.map((w) => (
                 <button
                   key={`${step}:${w.id}`} // new buttons for every blank: a button that lived on would finish its press animation on a word of the next bank
