@@ -44,7 +44,7 @@ export function StudySessionPage() {
     async () => {
       const kinds = await loadCardKinds(settings);
       const deckCards = await cards.listByDeck(id);
-      const shown = (queue: QueueEntry[]) => queue.map((e) => ({ ...e, card: withDisplayText(e.card) })); // practiced as it is shown: no quotation mark without its partner
+      const shown = (queue: QueueEntry[]) => queue.map((e) => ({ ...e, card: withDisplayText(e.card) })); // practiced as it is shown
       return {
         deck: await decks.get(id),
         // Random-looking, but the same for the whole day in every mode: switching from Flashcard to Type continues the same list where

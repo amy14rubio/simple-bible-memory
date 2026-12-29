@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom';
 import { CircleHelp } from 'lucide-react';
 import { AppBar, BackButton, ErrorMessage, IconButton, Page } from '../../components/ui';
 import { InterlinearCoach, useInterlinearCoach } from '../../components/Coach';
-import { displayVerses } from '../../domain/bible/displayText';
 import { useI18n } from '../../i18n/I18nProvider';
 import { bsbVerseText, englishKey, lookableEnglish, originalWords, spanishVerseText, wordForEnglish, versesOfReference, type OriginalWord, type VerseRef } from './wordData';
 import { WordStudyDrawer, type WordStudyTarget } from './WordStudyDrawer';
@@ -31,12 +30,7 @@ export function WordStudyPage() {
     let cancelled = false;
     setVerses('loading');
     Promise.all(refs.map(async (ref) => ({ ref, words: await originalWords(ref), text: await bsbVerseText(ref).catch(() => ''), spanish: language === 'es' ? await spanishVerseText(ref).catch(() => '') : '' })))
-      .then((v) => {
-        if (cancelled) return;
-        const text = displayVerses(v.map((x) => x.text)); // no quotation mark without its partner in this passage
-        const spanish = displayVerses(v.map((x) => x.spanish));
-        setVerses(v.map((x, i) => ({ ...x, text: text[i] ?? x.text, spanish: spanish[i] ?? x.spanish })));
-      })
+      .then((v) => { if (!cancelled) setVerses(v); })
       .catch(() => { if (!cancelled) setVerses('error'); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

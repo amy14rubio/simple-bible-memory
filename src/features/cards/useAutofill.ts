@@ -30,7 +30,7 @@ export function useAutofill({ source, reference, skipFor, onText }: { source: Bi
         const text = await getPassageSource().fetchPassage(source, reference);
         if (stale) return;
         have.current = key;
-        deliver.current(displayText(text)); // as it will be shown: no quotation mark without its partner
+        deliver.current(displayText(text)); // as it will be shown
         setState({ kind: 'ok' });
       } catch (e) {
         if (stale) return;
