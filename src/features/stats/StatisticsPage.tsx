@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { CircleHelp } from 'lucide-react';
 import { useRepositories } from '../../app/repositories';
 import { primeCache, useAsync } from '../../app/useAsync';
-import { AppBar, BackButton, ButtonLink, EmptyState, ErrorMessage, Page } from '../../components/ui';
+import { AppBar, BackButton, ButtonLink, EmptyState, ErrorMessage, IconButton, Page } from '../../components/ui';
+import { StatsCoach, useStatsCoach } from '../../components/Coach';
 import { DeckPicker } from '../../components/DeckPicker';
 // The charting library is large, so it is loaded only when Statistics is opened.
 const CardCountsChart = lazy(() => import('./CardCountsChart'));
@@ -36,6 +38,7 @@ export function StatisticsPage() {
   const { t, bookName, language } = useI18n();
   const { decks, stats, settings } = useRepositories();
   const [scope, setScope] = useState(ALL);
+  const coach = useStatsCoach();
   const { data, error, loading } = useAsync(
     () => loadStatsData(settings, decks, stats, scope),
     [scope, decks, stats, settings],
@@ -84,9 +87,10 @@ export function StatisticsPage() {
 
   return (
     <>
-      <AppBar back={back} titleSlot={title} />
+      <AppBar back={back} titleSlot={title} actions={<IconButton label={t('coach.stats.replay')} onClick={coach.start}><CircleHelp size={22} aria-hidden /></IconButton>} />
+      {coach.open && <StatsCoach onClose={coach.close} />}
       <Page className="space-y-4">
-        <dl aria-label={t('stats.summary')} className="grid grid-cols-2 gap-x-6 gap-y-8 rounded-3xl bg-panel px-5 py-8 text-center">
+        <dl data-coach="summary" aria-label={t('stats.summary')} className="grid grid-cols-2 gap-x-6 gap-y-8 rounded-3xl bg-panel px-5 py-8 text-center">
           {headline.map(([label, n]) => (
             <div key={label}>
               <dd className="font-serif text-5xl font-medium tracking-tight">{n}</dd>
@@ -94,29 +98,6 @@ export function StatisticsPage() {
             </div>
           ))}
         </dl>
-
-        <section aria-labelledby="books" className="space-y-4 rounded-3xl bg-panel px-5 py-6">
-          <SectionTitle id="books" title={t('stats.books')} info={t('stats.memorizedNote')} />
-          {o.books.length === 0 ? (
-            <p className="text-center text-muted">{t('stats.booksEmpty')}</p>
-          ) : (
-            // Name and count share a line, the bar sits underneath at full width: every bar is the same length
-            // whatever the name. Capped and centred so it never becomes a very long stripe on a wide screen.
-            <ul className="mx-auto max-w-sm space-y-5">
-              {o.books.map((b) => (
-                <li key={b.book} className="space-y-2">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0 truncate font-serif">{bookName(b.book)}</span>
-                    <span className="shrink-0 text-sm text-muted">{b.memorized}/{b.total}</span>
-                  </div>
-                  <div role="img" aria-label={t('stats.bookProgress', { memorized: b.memorized, total: b.total })} className="h-2 overflow-hidden rounded-full bg-foreground/10">
-                    <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(b.memorized / b.total) * 100}%` }} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
 
         <section aria-labelledby="counts" className="space-y-6 rounded-3xl bg-panel px-5 py-6">
           <SectionTitle
@@ -144,6 +125,29 @@ export function StatisticsPage() {
             slices={stages}
           />
           </Suspense>
+        </section>
+
+        <section aria-labelledby="books" className="space-y-4 rounded-3xl bg-panel px-5 py-6">
+          <SectionTitle id="books" title={t('stats.books')} info={t('stats.memorizedNote')} />
+          {o.books.length === 0 ? (
+            <p className="text-center text-muted">{t('stats.booksEmpty')}</p>
+          ) : (
+            // Name and count share a line, the bar sits underneath at full width: every bar is the same length
+            // whatever the name. Capped and centred so it never becomes a very long stripe on a wide screen.
+            <ul className="mx-auto max-w-sm space-y-5">
+              {o.books.map((b) => (
+                <li key={b.book} className="space-y-2">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="min-w-0 truncate font-serif">{bookName(b.book)}</span>
+                    <span className="shrink-0 text-sm text-muted">{b.memorized}/{b.total}</span>
+                  </div>
+                  <div role="img" aria-label={t('stats.bookProgress', { memorized: b.memorized, total: b.total })} className="h-2 overflow-hidden rounded-full bg-foreground/10">
+                    <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(b.memorized / b.total) * 100}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </Page>
     </>

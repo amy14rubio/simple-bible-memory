@@ -77,3 +77,28 @@ test('statistics: with only recall cards in use, one studied card makes a verse 
   await expect(page.getByRole('button', { name: 'Card counts', exact: true })).toBeVisible(); // the stage explanations apply whichever cards you study
   await expect(page.getByRole('button', { name: 'Books progress', exact: true })).toBeVisible();
 });
+
+test('statistics: the first time, a short note says what the numbers are for; the ? button brings it back', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sbm-force-onboarding', '1'));
+  await page.goto('/#/collections/new');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByLabel('Title').fill('Psalms');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.waitForURL(/#\/collections\/[0-9a-f-]{36}$/);
+  await page.goto('/#/stats');
+  const note = page.getByRole('dialog', { name: 'Your progress' });
+  await expect(note).toContainText('They help you see how well the verses are sticking.');
+  await note.getByRole('button', { name: 'Got it' }).click();
+  await expect(note).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Card counts')).toBeVisible();
+  await expect(note).toHaveCount(0); // once
+  await page.getByRole('button', { name: 'What these numbers mean' }).click();
+  await expect(note).toBeVisible();
+});
+
+test('statistics: card counts come before books progress', async ({ page }) => {
+  await createDeck(page, 'Psalms');
+  await page.goto('/#/stats');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([/Card counts/, /Books progress/]);
+});

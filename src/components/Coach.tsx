@@ -13,6 +13,7 @@ export const COACH_DECK_DONE = 'coach_deck_done';
 export const COACH_SETTINGS_DONE = 'coach_settings_done';
 export const COACH_FLASHCARD_DONE = 'coach_flashcard_done';
 export const COACH_INTERLINEAR_DONE = 'coach_interlinear_done';
+export const COACH_STATS_DONE = 'coach_stats_done';
 
 export interface CoachStep { anchor: string; title: MessageKey; body: MessageKey; /** Only while Autofill is on (true) or off (false); a step with no value is always shown. */ autofill?: boolean }
 /** In order down the screen. A step whose field is not on the screen (Autofill, when it is not offered) is left out. */
@@ -49,6 +50,9 @@ export const INTERLINEAR_STEPS: CoachStep[] = [
   { anchor: 'passage', title: 'coach.interlinear.passage.title', body: 'coach.interlinear.passage.body' },
   { anchor: 'row', title: 'coach.interlinear.row.title', body: 'coach.interlinear.row.body' },
 ];
+
+/** Statistics: one short note about what the numbers are for. */
+export const STATS_STEPS: CoachStep[] = [{ anchor: 'summary', title: 'coach.stats.title', body: 'coach.stats.body' }];
 
 /** The box that scrolls the element (the page itself, unless something around it has its own scrolling). */
 const scrollParent = (el: HTMLElement): Element => {
@@ -104,6 +108,7 @@ export function useFlashcardCoach() {
   return { open, start, close, answerShown };
 }
 export const useInterlinearCoach = () => useCoach(true, COACH_INTERLINEAR_DONE);
+export const useStatsCoach = () => useCoach(true, COACH_STATS_DONE);
 
 export const AddCoach = ({ onClose, autofill }: { onClose: () => void; autofill: boolean }) => <Coach form="card-form" all={ADD_STEPS} autofill={autofill} doneLabel="coach.add.done" onClose={onClose} />;
 /**
@@ -141,6 +146,7 @@ export function FlashcardCoach({ onClose }: { onClose: () => void }) {
   );
 }
 export const InterlinearCoach = ({ onClose }: { onClose: () => void }) => <Coach form="interlinear-page" all={INTERLINEAR_STEPS} doneLabel="coach.add.done" onClose={onClose} />;
+export const StatsCoach = ({ onClose }: { onClose: () => void }) => <Coach form="" all={STATS_STEPS} doneLabel="coach.add.done" onClose={onClose} />;
 export const DeckCoach = ({ onClose }: { onClose: () => void }) => <Coach form="deck-form" all={DECK_STEPS} doneLabel="coach.add.done" onClose={onClose} />;
 
 /**
