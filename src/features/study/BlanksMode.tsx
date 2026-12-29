@@ -32,6 +32,7 @@ export function BlanksMode({ card, sessionSeed, difficulty, deckPassages, interv
   const [picked, setPicked] = useState<string[]>([]); // the word tapped for each finished blank
   const [announcement, setAnnouncement] = useState('');
   const activeBlank = useRef<HTMLSpanElement>(null);
+  const bankBox = useRef<HTMLDivElement>(null);
   const lang = useVerseLang();
   const position = useCardPosition();
   const step = picked.length;
@@ -68,6 +69,10 @@ export function BlanksMode({ card, sessionSeed, difficulty, deckPassages, interv
     return () => cancelAnimationFrame(frame);
   }, [step]);
 
+  // Each blank has brand-new buttons (see their key), so the one that was tapped is gone. Focus goes to the bank itself, never to one of its words:
+  // on a word it would look like a hint.
+  useEffect(() => { if (step > 0) bankBox.current?.focus({ preventScroll: true }); }, [step]);
+
   const tap = (word: BankWord) => {
     const answer = blanks[step]!.answer;
     setPicked((p) => [...p, word.text]);
@@ -78,7 +83,8 @@ export function BlanksMode({ card, sessionSeed, difficulty, deckPassages, interv
 
   return (
     <>
-      <div className="flex-1 space-y-6 pt-6">
+      {/* Nothing here can be selected: a long press would bring up the phone's copy menu over the exercise. */}
+      <div className="flex-1 select-none space-y-6 pt-6 [-webkit-touch-callout:none]">
         <p lang={lang} className="text-center font-serif text-2xl font-medium tracking-tight">{card.reference}</p>
         <p lang={lang} className="scripture whitespace-pre-line text-xl leading-[2.4]">
           {segments.map((s, i) => {
@@ -114,10 +120,10 @@ export function BlanksMode({ card, sessionSeed, difficulty, deckPassages, interv
           <RatingBar suggested={result.suggestedRating} intervals={intervals} onRate={onRate} />
         ) : (
           <>
-            <div role="group" aria-label={t('blanks.bank')} className="flex max-h-[40dvh] flex-wrap justify-center gap-2 overflow-y-auto">
+            <div ref={bankBox} tabIndex={-1} role="group" aria-label={t('blanks.bank')} className="flex select-none outline-none [-webkit-touch-callout:none] max-h-[40dvh] flex-wrap justify-center gap-2 overflow-y-auto">
               {bank.map((w) => (
                 <button
-                  key={w.id}
+                  key={`${step}:${w.id}`} // new buttons for every blank: a button that lived on would finish its press animation on a word of the next bank
                   type="button"
                   onClick={() => tap(w)}
                   className="press min-h-11 rounded-lg border border-border bg-background px-3.5 font-serif text-lg hover:border-foreground"

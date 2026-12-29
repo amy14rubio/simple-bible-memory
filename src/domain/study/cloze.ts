@@ -93,7 +93,7 @@ export function checkCloze(segments: Segment[], answers: string[]): ClozeResult 
 export const WORD_BANK_SIZE = 8;
 
 export interface BankWord {
-  /** Unique within one bank. */
+  /** Where the word sits in the bank (0 is the first). It must never say which word is the answer: the screen keys its buttons by it. */
   id: number;
   text: string;
 }
@@ -132,8 +132,7 @@ export function buildWordBank({ segments, step, extraWords = [], seed, size = WO
   addFrom(segments.flatMap((s) => (s.type === 'text' ? tokenize(s.text).map((t) => t.text) : [])), 'verse');
   addFrom(extraWords, 'deck');
 
-  const all = [current.answer, ...others].map((text, id) => ({ id, text }));
-  return shuffleSeeded(all, hashSeed(`${seed}:${step}:order`));
+  return shuffleSeeded([current.answer, ...others], hashSeed(`${seed}:${step}:order`)).map((text, id) => ({ id, text }));
 }
 
 /** Every distinct word of some passages, for use as decoys. */
