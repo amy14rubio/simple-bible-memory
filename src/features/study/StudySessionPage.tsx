@@ -25,6 +25,7 @@ import { encouragementDefault, pickEncouragement } from './encouragement';
 import { loadNewPerDay } from './newPerDay';
 import { orderForToday, promoteDue, shuffle, type SessionEntry } from './queueOrder';
 import { DoneForToday } from './DoneForToday';
+import { displayText, withDisplayText } from '../../domain/bible/displayText';
 import { startOfLocalDay } from '../../domain/scheduling/format';
 
 type Mode = 'flashcard' | 'type' | 'blanks' | 'speak';
@@ -43,16 +44,17 @@ export function StudySessionPage() {
     async () => {
       const kinds = await loadCardKinds(settings);
       const deckCards = await cards.listByDeck(id);
+      const shown = (queue: QueueEntry[]) => queue.map((e) => ({ ...e, card: withDisplayText(e.card) })); // practiced as it is shown: no quotation mark without its partner
       return {
         deck: await decks.get(id),
         // Random-looking, but the same for the whole day in every mode: switching from Flashcard to Type continues the same list where
         // it left off (see orderForToday). Extra practice is shuffled afresh each time.
         queue: extraPractice
-          ? shuffle(await reviews.listForExtraPractice(id, kinds))
-          : orderForToday(await reviews.buildQueue(id, { newPerDay: await loadNewPerDay(settings), kinds }), { deckId: id, day: startOfLocalDay(Date.now()), now: Date.now() }),
+          ? shuffle(shown(await reviews.listForExtraPractice(id, kinds)))
+          : orderForToday(shown(await reviews.buildQueue(id, { newPerDay: await loadNewPerDay(settings), kinds })), { deckId: id, day: startOfLocalDay(Date.now()), now: Date.now() }),
         nextDue: await reviews.nextDue(id, kinds),
         references: deckCards.map((c) => c.reference), // options for "which verse is this?"
-        passages: deckCards.map((c) => c.verseText).filter(Boolean), // decoy words for the word bank
+        passages: deckCards.map((c) => displayText(c.verseText)).filter(Boolean), // decoy words for the word bank
         difficulty: (await settings.get<Difficulty>('blank_difficulty')) ?? 'medium',
         encouragement: (await settings.get<boolean>('encouragement')) ?? encouragementDefault(),
         seed: crypto.randomUUID(),

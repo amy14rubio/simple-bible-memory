@@ -5,6 +5,7 @@ import { useRepositories } from '../../app/repositories';
 import { useAsync } from '../../app/useAsync';
 import { AppBar, BackButton, ButtonLink, ConfirmDialog, EmptyState, ErrorMessage, IconButton, IconLink, Page, SearchBar, Bar, useListMotion } from '../../components/ui';
 import { DeckPicker } from '../../components/DeckPicker';
+import { displayText } from '../../domain/bible/displayText';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useRefreshOnWrites } from '../../app/useRefreshOnWrites';
 import { usePopupHistory } from '../../lib/usePopupHistory';
@@ -194,7 +195,7 @@ export function CardBrowsePage() {
                   {/* the translation's credit goes with the reference: the Passage column is only the passage */}
                   <Attribution code={c.translationCode} compact className="font-sans font-normal" />
                 </td>
-                <td className="py-3.5 pr-5 align-top"><span lang={lang} className="scripture line-clamp-2 text-[0.9375rem] leading-normal text-muted">{c.verseText}</span></td>
+                <td className="py-3.5 pr-5 align-top"><span lang={lang} className="scripture line-clamp-2 text-[0.9375rem] leading-normal text-muted">{displayText(c.verseText)}</span></td>
               </tr>
             ))}
           </tbody>
