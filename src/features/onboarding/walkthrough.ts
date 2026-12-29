@@ -15,7 +15,7 @@ export type WalkthroughPhase =
   | 'rate' // how well did you know it?
   | 'rating' // nothing on the screen until they have rated it
   | 'rated' // that is all there is to it
-  | 'practicing' // nothing on the screen for as long as they keep practicing
+  | 'practicing' // nothing on the screen for as long as they keep practicing, and until they are back home
   | 'create' // home: the + button
   | 'collection' // the New collection form (its own guide runs)
   | 'add' // the new collection: tap New card
@@ -55,9 +55,11 @@ export function phaseOnScreen(now: WalkthroughPhase, pathname: string): Walkthro
     case 'rating':
     case 'rated':
     case 'practicing':
-      return STUDY.test(pathname) ? now : COLLECTION.test(pathname) || HOME.test(pathname) ? 'create' : null; // done practicing: on to the next part
+      if (HOME.test(pathname)) return 'create'; // done practicing: on to the next part
+      return STUDY.test(pathname) ? now : COLLECTION.test(pathname) ? 'practicing' : null;
     case 'create':
-      if (HOME.test(pathname) || COLLECTION.test(pathname) || STUDY.test(pathname)) return now; // (on its way home)
+      if (HOME.test(pathname)) return now;
+      if (COLLECTION.test(pathname) || STUDY.test(pathname)) return 'practicing'; // (back in a collection: it waits for them to come home)
       return NEW_COLLECTION.test(pathname) ? 'collection' : NEW_CARD.test(pathname) ? 'card' : null;
     case 'collection':
       if (NEW_COLLECTION.test(pathname)) return now;

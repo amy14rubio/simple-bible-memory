@@ -382,7 +382,7 @@ export const en = {
   'walk.rate.title': 'How well did you know it?',
   'walk.rate.body': 'You grade yourself here. Tap Again if you didn’t know it, or Easy if you knew it right away. The time above each button is when you’ll see this card again.',
   'walk.rated.title': 'That’s how you practice!',
-  'walk.rated.body': 'Hard cards come back soon and easy ones come back later, right before you’d forget them. Keep going, and tap the back arrow when you’re done. Then we’ll add your own verse.',
+  'walk.rated.body': 'Hard cards come back soon and easy ones come back right before you’d forget them. Keep going, and when you’re done, tap the back arrow twice to go to the home page. Then we’ll practice adding your own verses.',
   'walk.create.title': 'Make a collection',
   'walk.create.body': 'A collection is like a folder. It keeps your verses organized, by topic or by book for example. Tap + and choose New collection.',
   'walk.add.title': 'Now add a verse',

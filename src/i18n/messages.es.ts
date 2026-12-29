@@ -378,7 +378,7 @@ export const es: Dictionary = {
   'walk.rate.title': '¿Qué tan bien lo sabías?',
   'walk.rate.body': 'Aquí te calificas tú. Toca Otra vez si no lo sabías, o Fácil si lo supiste enseguida. El tiempo sobre cada botón es cuándo volverás a ver esta tarjeta.',
   'walk.rated.title': '¡Así se practica!',
-  'walk.rated.body': 'Las tarjetas difíciles vuelven pronto y las fáciles más tarde, justo antes de que las olvides. Sigue practicando y toca la flecha para volver cuando termines. Después agregaremos tu propio versículo.',
+  'walk.rated.body': 'Las tarjetas difíciles vuelven pronto y las fáciles justo antes de que las olvides. Sigue practicando y, cuando termines, toca dos veces la flecha de volver para ir a la página de inicio. Después practicaremos cómo agregar tus propios versículos.',
   'walk.create.title': 'Crea una carpeta',
   'walk.create.body': 'Una carpeta mantiene tus versículos organizados, por ejemplo por tema o por libro. Toca + y elige Nueva carpeta.',
   'walk.add.title': 'Ahora agrega un versículo',

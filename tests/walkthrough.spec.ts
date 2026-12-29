@@ -50,7 +50,12 @@ for (const [screen, viewport] of [['a phone', { width: 390, height: 800 }], ['a 
     await expect(page).toHaveURL(/\/study\/blanks/);
     await page.waitForTimeout(500);
     await expect(guide(page)).toHaveCount(0);
-    await page.getByRole('link', { name: 'Exit study' }).click(); // leaving the review is what brings the next part
+    await expect(guide(page)).toHaveCount(0);
+    await page.getByRole('link', { name: 'Exit study' }).click();
+    await expect(page.getByRole('heading', { name: 'How do you want to study?' })).toBeVisible();
+    await page.waitForTimeout(700);
+    await expect(guide(page)).toHaveCount(0); // nothing yet: the next part waits for the home page
+    await page.getByRole('link', { name: 'Back to collections' }).click();
 
     await expect(title(page)).toHaveText('Make a collection');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -95,6 +100,7 @@ test('a step that asks for an action has no button and lets only the highlighted
   await page.getByRole('button', { name: /^Again/ }).click();
   await press(page, 'Got it');
   await page.getByRole('link', { name: 'Exit study' }).click();
+  await page.getByRole('link', { name: 'Back to collections' }).click();
   await expect(title(page)).toHaveText('Make a collection');
   await actionOnly(page);
   await tapCentre(page.getByRole('button', { name: 'Add', exact: true }));
@@ -103,6 +109,22 @@ test('a step that asks for an action has no button and lets only the highlighted
   await press(page, 'Close');
   await page.goBack(); // left without saving
   await expect(title(page)).toHaveText('You’re all set!');
+});
+
+test('pressing the last button of the tour twice runs it once: nothing pulls the person back home afterwards', async ({ page }) => {
+  await page.goto('/');
+  const skip = page.getByRole('button', { name: 'Skip' });
+  await skip.waitFor();
+  let home = 0;
+  page.on('framenavigated', (f) => { if (/#\/$/.test(f.url())) home++; });
+  await skip.evaluate((b: HTMLElement) => { b.click(); b.click(); });
+  await page.getByRole('link', { name: /Starter collection!/ }).click();
+  await expect(title(page)).toHaveText('Choose how to practice');
+  await page.waitForTimeout(1500);
+  await expect(title(page)).toHaveText('Choose how to practice');
+  expect(home).toBe(1);
+  await page.goto('/#/');
+  await expect(page.getByRole('link', { name: /Starter collection!/ })).toHaveCount(1);
 });
 
 test('it can be closed with the X or Escape, and going somewhere else ends it', async ({ page }) => {

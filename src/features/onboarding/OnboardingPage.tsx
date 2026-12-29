@@ -28,7 +28,10 @@ export function OnboardingPage() {
   const card = ONBOARDING_CARDS[step]!;
   const Icon = card.icon;
 
+  const finishing = useRef(false);
   const finish = async () => {
+    if (finishing.current) return; // pressed again while it is still working: a second run would come home late, on top of whatever they opened since
+    finishing.current = true;
     // The first time through (not when it is opened again from Settings), someone with no decks gets the starter deck, in the
     // language the app is in. If anything goes wrong they still get to the home screen: the tour never gets in the way.
     const first = !(await settings.get<boolean>(ONBOARDING_DONE));

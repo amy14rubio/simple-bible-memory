@@ -8,7 +8,7 @@ import { phaseOnScreen, setWalkthrough, useWalkthroughPhase, type WalkthroughPha
 const TARGETS: Partial<Record<WalkthroughPhase, string[]>> = {
   open: ['open-collection'], mode: ['blanks-mode'], answer: ['word-bank', 'verse-options'], rate: ['rate'], create: ['create'], add: ['first-card'],
 };
-/** A button that has not come by now is not going to (nothing left to practice today, for example): the walkthrough moves on without it. */
+/** A button that has not come this long after its screen has loaded is not going to (nothing left to practice today, for example): the walkthrough moves on without it. */
 const GIVE_UP_MS = 3000;
 const LOOK_EVERY_MS = 120;
 
@@ -28,6 +28,7 @@ export function WalkthroughGuide({ creating }: { creating: boolean }) {
     setTarget(null);
     if (!phase) return;
     const since = Date.now();
+    let loaded = 0; // when the screen had something on it: on a slow phone that can take a while, and until then no button is missing
     const look = () => {
       if (phase === 'answer' || phase === 'answering') { if (onScreen('rate')) { setWalkthrough('rate'); return; } }
       else if (phase === 'rate' || phase === 'rating') { if (!onScreen('rate') && Date.now() - since > LOOK_EVERY_MS) { setWalkthrough('rated'); return; } }
@@ -35,9 +36,10 @@ export function WalkthroughGuide({ creating }: { creating: boolean }) {
       if (!names) return;
       const found = names.find(onScreen) ?? null;
       setTarget(found);
-      if (!found && phase === 'create' && pathname !== '/' && phaseOnScreen(phase, pathname) === phase) { navigate('/'); return; } // on a phone the + is only on the home screen
-      if (!found && Date.now() - since > GIVE_UP_MS) {
-        if (phase === 'open' || phase === 'mode') { setWalkthrough('create'); navigate('/'); }
+      if (!loaded && document.querySelector('main')?.innerText.trim()) loaded = Date.now();
+      if (!found && loaded && Date.now() - loaded > GIVE_UP_MS) {
+        if (phase === 'open') setWalkthrough('create');
+        else if (phase === 'mode') { setWalkthrough('practicing'); navigate('/'); }
         else if (phase === 'answer') setWalkthrough('answering');
         else if (phase === 'add' || phase === 'create') setWalkthrough('done');
       }
