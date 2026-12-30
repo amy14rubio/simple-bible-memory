@@ -22,6 +22,7 @@ import { loadCardKindSetting } from '../study/cardKinds';
 import { MAX_NEW_PER_DAY, loadNewPerDay } from '../study/newPerDay';
 import { DEFAULT_PREFS, loadStudyPrefs } from '../study/studyPrefs';
 import { openToLabel, studyWithLabel } from './StudyPrefsPages';
+import { loadGroupsOn, saveGroupsOn } from '../groups/groupsSetting';
 import { RemindersSection } from '../reminders/RemindersSection';
 
 const THEME_LABEL = { system: 'settings.themeSystem', light: 'settings.themeLight', dark: 'settings.themeDark', custom: 'settings.themeCustom' } as const;
@@ -45,6 +46,8 @@ export function SettingsPage() {
   const [newPerDay, setNewPerDay] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [kinds, setKinds] = useState<CardKindSetting>('both');
+  const [groupsOn, setGroupsOn] = useState(false);
+  const groupsTouched = useRef(false); // (the same)
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [encouragement, setEncouragement] = useState(true);
   const encouragementTouched = useRef(false); // a tap before the saved value has loaded must not be undone by it
@@ -57,6 +60,7 @@ export function SettingsPage() {
     loadNewPerDay(settings).then((n) => setNewPerDay(String(n)));
     loadCardKindSetting(settings).then(setKinds);
     loadStudyPrefs(settings).then(setPrefs);
+    loadGroupsOn(settings).then((on) => { if (!groupsTouched.current) setGroupsOn(on); });
     settings.get<Difficulty>('blank_difficulty').then((d) => d && DIFFICULTIES.includes(d) && setDifficulty(d));
     settings.get<boolean>('encouragement').then((on) => { if (!encouragementTouched.current) setEncouragement(on ?? encouragementDefault()); });
   }, [settings]);
@@ -102,6 +106,11 @@ export function SettingsPage() {
         <section aria-labelledby="study">
           <h2 id="study" className={heading}>{t('settings.study')}</h2>
           <div className={panel}>
+          <div className={row}>
+            <span id="groups-label" className="sr-only">{t('settings.groups')}</span>
+            <InfoLabel title={t('settings.groups')} info={t('settings.groupsHint')} />
+            <Switch checked={groupsOn} labelledBy="groups-label" onChange={(on) => { groupsTouched.current = true; setGroupsOn(on); void saveGroupsOn(settings, on); }} />
+          </div>
           <Link to="/settings/open-to" className={`${valueRow} row-hover`}>
             <span>{t('settings.openTo')}</span>
             <span className="flex items-center gap-1 text-muted">

@@ -1,5 +1,6 @@
 import type { Database, SqlValue } from '../database/Database';
 import type { Deck, DeckInput, DeckSummary } from '../../domain/types';
+import { touchGroup } from './groupRepository';
 import { requireText, optionalText, type Clock } from './util';
 
 type Row = Record<string, SqlValue>;
@@ -81,6 +82,10 @@ export function createDeckRepository(db: Database, now: Clock = Date.now): DeckR
       await db.transaction(async (tx) => {
         const members = await tx.query<{ card_id: string }>('SELECT card_id FROM deck_cards WHERE deck_id = ?', [id]);
         await tx.run('DELETE FROM decks WHERE id = ?', [id]); // cascades to deck_cards
+        for (const { group_id } of await tx.query<{ group_id: string }>('SELECT group_id FROM deck_group_members WHERE deck_id = ?', [id])) {
+          await tx.run('DELETE FROM deck_group_members WHERE deck_id = ?', [id]);
+          await touchGroup(tx, group_id, now());
+        }
         // Cards that were only in this deck would now be orphans: remove them (cascades to schedule + logs).
         for (const { card_id } of members) {
           await tx.run(

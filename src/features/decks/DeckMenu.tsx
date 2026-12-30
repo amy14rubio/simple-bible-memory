@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, EyeOff, Globe, List, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, EyeOff, FolderInput, Globe, List, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useRepositories } from '../../app/repositories';
 import { ConfirmDialog, Dialog, ErrorMessage, useErrorState } from '../../components/ui';
 import { useI18n } from '../../i18n/I18nProvider';
 import { ExportDrawer, type ExportTarget } from '../exchange/ExportDrawer';
 import { PublishDrawer } from '../sharing/PublishDrawer';
+import { MoveToGroupDrawer } from '../groups/MoveToGroupDrawer';
+import { loadGroupsOn } from '../groups/groupsSetting';
 import { useSharing } from '../../app/sharing';
 import { useAsync } from '../../app/useAsync';
 
@@ -18,7 +20,7 @@ export function DeckMenu({ deck, onClose, onDeleted }: {
   deck: { id: string; title: string } | null; onClose: () => void; onDeleted: () => void;
 }) {
   const { t, describeError } = useI18n();
-  const { decks, sharing } = useRepositories();
+  const { decks, sharing, settings } = useRepositories();
   // The popup fades out after `deck` is cleared, so it keeps showing the last collection until it is gone (otherwise its title flashes "Collection").
   const last = useRef(deck);
   if (deck) last.current = deck;
@@ -26,6 +28,8 @@ export function DeckMenu({ deck, onClose, onDeleted }: {
   const [confirming, setConfirming] = useState(false);
   const [exporting, setExporting] = useState<ExportTarget | null>(null);
   const [publishing, setPublishing] = useState<{ id: string; title: string } | null>(null);
+  const [grouping, setGrouping] = useState<{ id: string; title: string } | null>(null);
+  const { data: groupsOn } = useAsync(() => loadGroupsOn(settings), [settings, deck?.id]);
   const share = useSharing();
   const { data: published } = useAsync(async () => (deck ? (await sharing.getDeck(deck.id))?.publishId != null : false), [deck?.id, sharing]);
   const [error, setError] = useErrorState();
@@ -55,6 +59,7 @@ export function DeckMenu({ deck, onClose, onDeleted }: {
       <Dialog open={!!deck && !confirming} onClose={() => { if (!confirming) onClose(); }} title={shown?.title ?? t('deckMenu.defaultTitle')}>
         {error && <div className="mb-2"><ErrorMessage error={error} /></div>}
         <nav aria-label={t('deckMenu.actions')} className="flex flex-col border-t border-border">
+          {groupsOn && <button type="button" onClick={() => { if (deck) setGrouping({ id: deck.id, title: deck.title }); onClose(); }} className={item}><FolderInput size={20} aria-hidden className={icon} />{t('groups.move')}</button>}
           <Link to={`/cards/new?collection=${shown?.id}`} onClick={onClose} className={item}><Plus size={20} aria-hidden className={icon} />{t('deckMenu.addCard')}</Link>
           <Link to={`/collections/${shown?.id}/cards`} onClick={onClose} className={item}><List size={20} aria-hidden className={icon} />{t('deckMenu.browse')}</Link>
           <Link to={`/collections/${shown?.id}/edit`} onClick={onClose} className={item}><Pencil size={20} aria-hidden className={icon} />{t('deckMenu.rename')}</Link>
@@ -63,6 +68,7 @@ export function DeckMenu({ deck, onClose, onDeleted }: {
           <button type="button" onClick={() => setConfirming(true)} className={`${item} text-danger`}><Trash2 size={20} aria-hidden className="shrink-0" />{t('deckMenu.delete')}</button>
         </nav>
       </Dialog>
+      <MoveToGroupDrawer deck={grouping} onClose={() => setGrouping(null)} />
       <ExportDrawer target={exporting} onClose={() => setExporting(null)} />
       <PublishDrawer deck={publishing} onClose={() => setPublishing(null)} />
       <ConfirmDialog
