@@ -131,7 +131,11 @@ export function createAccountRepository(db: Database): AccountRepository {
         if (entity === 'deck') {
           if (!doc) {
             const cardIds = (await tx.query<Row>('SELECT card_id FROM deck_cards WHERE deck_id = ?', [id])).map((r) => r.card_id as string);
+            const [gone] = await tx.query<Row>('SELECT publish_id FROM decks WHERE id = ?', [id]);
             await tx.run('DELETE FROM decks WHERE id = ?', [id]); // memberships go with it
+            // Deleting a published deck queues taking its public copy down. That is for the device where the person deleted it (which may have chosen to
+            // leave the copy up), never for one that only hears about it from the account.
+            if (gone?.publish_id) await tx.run('DELETE FROM sync_tombstones WHERE publish_id = ?', [gone.publish_id]);
             for (const c of cardIds) await tx.run('DELETE FROM cards WHERE id = ? AND NOT EXISTS (SELECT 1 FROM deck_cards WHERE card_id = ?)', [c, c]);
             return;
           }
