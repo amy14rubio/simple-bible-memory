@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import type { Card } from '../../domain/types';
 import { compareVerse, differences, paintComparison, type Comparison, type Segment } from '../../domain/study/compare';
 import type { Rating } from '../../domain/study/rating';
@@ -9,15 +9,30 @@ import { useI18n } from '../../i18n/I18nProvider';
 import { PaintedText } from './PaintedText';
 import { AnswerRegion } from './AnswerRegion';
 import { useVerseLang } from './verseLang';
+import { scroller } from '../../app/scroller';
+import { keepCaretInView } from './keepInView';
 import { CARD_PROMPT_ID, CardPrompt } from './cardPosition';
 
 type Result = { comparison: Comparison; painted: ReturnType<typeof paintComparison> } | { revealedOnly: true };
+
+const typedBox = () => document.querySelector<HTMLTextAreaElement>('#typed');
 
 export function TypeMode({ card, intervals, onRate }: { card: Card; intervals?: Record<Rating, string>; onRate: (r: Rating) => void }) {
   const { t } = useI18n();
   const [typed, setTyped] = useState('');
   const [result, setResult] = useState<Result>();
   const lang = useVerseLang();
+
+  // A long passage grows past the bottom of the screen: the screen follows the line being written, also when the keyboard opens and takes room.
+  useLayoutEffect(() => { if (typed) keepCaretInView(typedBox()); }, [typed]);
+  useEffect(() => {
+    let frame = 0;
+    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => keepCaretInView(typedBox())); }; // (after useKeyboardInset has measured the keyboard)
+    const sizes = new ResizeObserver(later);
+    sizes.observe(scroller());
+    window.visualViewport?.addEventListener('resize', later);
+    return () => { cancelAnimationFrame(frame); sizes.disconnect(); window.visualViewport?.removeEventListener('resize', later); };
+  }, []);
 
   // One button for everything: if you typed something it is checked against the verse, if not it just reveals it.
   const check = () => setResult(typed.trim() ? { comparison: compareVerse(card.verseText, typed), painted: paintComparison(card.verseText, typed) } : { revealedOnly: true });

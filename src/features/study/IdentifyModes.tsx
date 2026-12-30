@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { scroller } from '../../app/scroller';
 import { Attribution } from '../bible/Attribution';
 import type { Card } from '../../domain/types';
 import { checkReference } from '../../domain/study/identify';
@@ -11,6 +12,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import { PaintedText } from './PaintedText';
 import { AnswerRegion } from './AnswerRegion';
 import { useVerseLang } from './verseLang';
+import { keepCaretInView } from './keepInView';
 import { CARD_PROMPT_ID, CardPrompt } from './cardPosition';
 import { useCardWordStudy } from '../wordstudy/useCardWordStudy';
 
@@ -58,12 +60,34 @@ export function IdentifyFlashcard({ card, intervals, onRate }: ModeProps) {
 
 type TypeResult = { typed: string; correct: boolean; suggestedRating: Rating; painted: ReturnType<typeof paintComparison> } | { revealedOnly: true };
 
+/** Longer than any phone takes to bring its keyboard up and settle. */
+const KEYBOARD_OPENS_MS = 2000;
+
 /** Identify card, Type mode: see the passage and type which verse it is. One "Show answer" button. */
 export function IdentifyType({ card, intervals, onRate }: ModeProps) {
   const { t } = useI18n();
   const [typed, setTyped] = useState('');
   const [result, setResult] = useState<TypeResult>();
   const lang = useVerseLang();
+  const box = useRef<HTMLDivElement>(null);
+  // The card opens at the start of its passage, ready to write in (on a phone the keyboard opens). The box is below the passage, so under a long one it is
+  // out of sight, and as the keyboard opens the phone would scroll down to it: the screen is held at the top until that is over, or the person does something.
+  const release = useRef(() => {});
+  useLayoutEffect(() => {
+    const area = scroller();
+    area.scrollTop = 0;
+    box.current?.querySelector('textarea')?.focus({ preventScroll: true });
+    const hold = () => { if (area.scrollTop > 0) area.scrollTop = 0; };
+    const theirs = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
+    const stop = () => { clearTimeout(timer); area.removeEventListener('scroll', hold); theirs.forEach((e) => window.removeEventListener(e, stop, true)); };
+    const timer = setTimeout(stop, KEYBOARD_OPENS_MS);
+    area.addEventListener('scroll', hold);
+    theirs.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
+    release.current = stop;
+    return stop;
+  }, []);
+  // Writing brings the box into view.
+  useLayoutEffect(() => { if (typed) { release.current(); keepCaretInView(box.current?.querySelector('textarea') ?? null); } }, [typed]);
 
   const check = () => setResult(typed.trim() ? { typed: typed.trim(), ...checkReference(card.reference, typed), painted: paintComparison(card.reference, typed) } : { revealedOnly: true });
 
@@ -73,7 +97,7 @@ export function IdentifyType({ card, intervals, onRate }: ModeProps) {
         <CardPrompt prompt={t('study.promptName')} />
         <Passage text={card.verseText} code={card.translationCode} />
         {!result ? (
-          <div className="space-y-2">
+          <div ref={box} className="space-y-2">
             <label htmlFor="typed-reference" className="sr-only">{t('identify.inputLabel')}</label>
             <GrowingTextarea
               id="typed-reference"
@@ -81,7 +105,6 @@ export function IdentifyType({ card, intervals, onRate }: ModeProps) {
               onChange={(e) => setTyped(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); check(); } }}
               placeholder={t('identify.placeholder')}
-              autoFocus
               aria-describedby={CARD_PROMPT_ID}
               autoCapitalize="words"
               autoCorrect="off"
