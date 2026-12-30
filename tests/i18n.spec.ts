@@ -326,7 +326,7 @@ test.describe('the app in Spanish', () => {
     await expect(popup.getByRole('button', { name: 'Libros' })).toBeVisible();
     await expect(popup.getByRole('button', { name: 'Cancelar' })).toBeAttached();
     await popup.getByRole('button', { name: 'Cancelar' }).dispatchEvent('click');
-    await expect(page.getByText('Tarjetas añadidas')).toBeVisible();
+    await expect(page.getByText('Versículos añadidos')).toBeVisible();
     await expect(page.getByText('Versículos memorizados')).toBeVisible();
     await expect(page.getByText('Días desde que empezaste')).toBeVisible();
     const books = page.getByRole('region', { name: 'Progreso por libro' });

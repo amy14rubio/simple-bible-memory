@@ -75,6 +75,20 @@ test('on a card that is not Berean, holding the verse opens a drawer with the pa
   await expect(drawer(page).getByRole('button', { name: 'See every word of this verse' })).toHaveCount(0);
 });
 
+test('a word with several meanings shows all of them, and a definition they share only once', async ({ page }) => {
+  await mockApi(page);
+  const sense = (lemma: string, gloss: string, definition: string) => ({ lemma, transliteration: 'x', partOfSpeech: 'V', gloss, definition });
+  await page.route('**/bible.helloao.org/api/d/stepbible-lexicon/lexicon/*.json', (r) => r.fulfill({ json: { entry: { id: 'G0025', language: 'greek', senses: [
+    sense('Ἀγάπη', 'Place of Love', 'a place name'),
+    sense('ἀγαπάω', 'to love', ': love/cherish\n\n1) the shared text'),
+    sense('ἀγαπάω', 'to welcome', ': welcome\n\n1) the shared text'),
+  ] } }, headers: cors }));
+  await page.goto('/#/word-study?ref=John%203%3A16');
+  await page.getByRole('button', { name: /ἠγάπησεν/ }).click();
+  for (const text of ['Place of Love', 'a place name', 'to love', 'love/cherish', 'to welcome', 'welcome', 'Ἀγάπη', 'ἀγαπάω', 'ἠγάπησεν']) await expect(drawer(page).getByText(text, { exact: true })).toBeVisible();
+  await expect(drawer(page).getByText('1) the shared text')).toHaveCount(1);
+});
+
 test('holding the reference does nothing, and a quick tap on the verse does nothing', async ({ page }) => {
   await mockApi(page);
   await openFlashcard(page, 'For God so loved the world.');
