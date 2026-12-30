@@ -115,7 +115,7 @@ test.describe('tapping the pie', () => {
     const box = (await page.getByRole('img', { name: /^Cards by stage/ }).boundingBox())!;
     await page.mouse.click(box.x + 3, box.y + 3); // the corner of the chart area, outside the pie
     await expect(label(page)).toHaveCount(0);
-    expect(await allNormal(page)).toBe(true);
+    await expect.poll(() => allNormal(page)).toBe(true); // (once it has glided back)
   });
 
   test('tapping a different slice switches to it', async ({ page }) => {
@@ -138,7 +138,7 @@ test.describe('tapping the pie', () => {
     await page.waitForTimeout(2000);
     await expect(label(page)).toBeVisible(); // still there at 2s
     await expect(label(page)).toHaveCount(0, { timeout: 4000 }); // gone by about 3s
-    expect(await allNormal(page)).toBe(true); // and the pie is back to normal
+    await expect.poll(() => allNormal(page)).toBe(true); // and the pie is back to normal
   });
 
   test('works with a finger: a touch tap on a slice', async ({ browser }) => {
@@ -223,4 +223,53 @@ test('the charting library is only loaded when Statistics is opened', async ({ p
   await page.goto('/#/stats');
   await expect(legend(page)).toBeVisible();
   expect(requested.some((u) => /recharts/i.test(u))).toBe(true);
+});
+
+test('a slice glides out when tapped, and glides back, instead of jumping', async ({ page }) => {
+  await deckWithProgress(page);
+  /** How far out the New slice is, frame by frame, from pressing its legend item until it has settled. */
+  const press = () => page.evaluate(async () => {
+    const button = [...document.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent?.trim().startsWith('New'))! as HTMLButtonElement;
+    const slice = () => document.querySelector('.recharts-pie-sector path[fill="var(--color-new)"]')!;
+    const first = slice();
+    button.click();
+    const seen: number[] = [];
+    const end = performance.now() + 700;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      const m = new DOMMatrix(getComputedStyle(slice()).transform);
+      seen.push(Math.hypot(m.e, m.f));
+    }
+    return { seen, same: slice() === first };
+  });
+  for (const [way, settled] of [['out', 12], ['back', 0]] as const) {
+    const { seen, same } = await press();
+    expect(same, `${way}: the slice is moved, not drawn anew`).toBe(true);
+    expect(seen.filter((d) => d > 0.5 && d < 11.5).length, `${way}: frames in between`).toBeGreaterThan(2);
+    expect(seen.at(-1)).toBeCloseTo(settled, 0);
+  }
+});
+
+test('the same with the mouse on the slice itself', async ({ page }) => {
+  await deckWithProgress(page);
+  const p = (await pointInSlice(page, 'new'))!;
+  await page.mouse.move(p.x, p.y);
+  for (const way of ['out', 'back']) {
+    const watching = page.evaluate(async () => {
+      const slice = () => document.querySelector('.recharts-pie-sector path[fill="var(--color-new)"]')!;
+      const first = slice();
+      const seen: number[] = [];
+      const end = performance.now() + 1500;
+      while (performance.now() < end) {
+        await new Promise(requestAnimationFrame);
+        const m = new DOMMatrix(getComputedStyle(slice()).transform);
+        seen.push(Math.hypot(m.e, m.f));
+      }
+      return { between: seen.filter((d) => d > 0.5 && d < 11.5).length, same: slice() === first };
+    });
+    await page.mouse.click(p.x, p.y);
+    const { between, same } = await watching;
+    expect(same, way).toBe(true);
+    expect(between, `${way}: frames in between`).toBeGreaterThan(2);
+  }
 });

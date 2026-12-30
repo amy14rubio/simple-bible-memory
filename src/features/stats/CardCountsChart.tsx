@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Pie, PieChart, Sector, type PieSectorShapeProps } from 'recharts';
 import { ChartContainer, type ChartConfig } from '@/components/shadcn/chart';
 
@@ -14,6 +14,58 @@ export interface PieSlice {
 /** How far (px) a selected slice slides out, and how long its label stays up. */
 const POP_OUT = 12;
 const LABEL_MS = 3000;
+
+/** The selected slice, for the slices themselves; `fade`: the others step back. */
+const Selection = createContext<{ key: string | null; fade: boolean }>({ key: null, fade: false });
+
+/**
+ * One slice. The selected one slides outward along its middle angle; the others fade. It must stay this one component, defined out here: made inside the
+ * chart it would be a new one every time, the slices would be thrown away and drawn again, and they would jump instead of gliding there and back.
+ */
+function Slice(props: PieSectorShapeProps) {
+  const { key, fade } = useContext(Selection);
+  const active = key !== null && props.name === key;
+  const radians = ((props.midAngle ?? 0) * Math.PI) / 180;
+  return (
+    <Sector
+      {...props}
+      className="transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,0.61,0.36,1)] motion-reduce:transition-none"
+      style={{
+        transform: active ? `translate(${Math.cos(radians) * POP_OUT}px, ${-Math.sin(radians) * POP_OUT}px)` : 'translate(0px, 0px)',
+        opacity: fade && !active ? 0.45 : 1,
+        cursor: 'pointer',
+      }}
+    />
+  );
+}
+
+/**
+ * The pie itself. Drawn again only when the numbers change, never on a tap: the chart library starts over whenever it is given data again, even the
+ * same data, and the slices would jump. What is selected reaches them by context instead.
+ */
+const Disc = memo(function Disc({ slices, onToggle }: { slices: PieSlice[]; onToggle: (key: string) => void }) {
+  const config = Object.fromEntries(slices.map((s) => [s.key, { label: `${s.label} ${s.value}`, color: s.color }])) as ChartConfig;
+  const data = slices.map((s) => ({ name: s.key, value: s.value, fill: `var(--color-${s.key})` }));
+  const drawn = slices.filter((s) => s.value > 0).length;
+  return (
+    <ChartContainer config={config} className="mx-auto aspect-square max-h-[260px]">
+      <PieChart accessibilityLayer={false}>
+        {drawn === 0 && <Pie data={[{ name: 'empty', value: 1 }]} dataKey="value" outerRadius="85%" fill="var(--border)" legendType="none" isAnimationActive={false} />}
+        <Pie
+          data={data}
+          dataKey="value"
+          nameKey="name"
+          outerRadius="85%"
+          stroke="var(--panel)"
+          strokeWidth={drawn > 1 ? 2 : 0} // a lone slice would show its seam as a stray line
+          isAnimationActive={false}
+          shape={Slice}
+          onClick={(_, index) => { const s = slices[index]; if (s) onToggle(s.key); }}
+        />
+      </PieChart>
+    </ChartContainer>
+  );
+});
 
 /**
  * Card counts as a filled pie with a legend underneath (shadcn's "pie chart with a legend"), made tappable:
@@ -38,7 +90,7 @@ export default function CardCountsChart({ slices, caption, legendLabel, describe
   const total = slices.reduce((n, s) => n + s.value, 0);
   const empty = total === 0;
 
-  const toggle = (key: string) => setSelected((current) => (current === key ? null : key));
+  const toggle = useCallback((key: string) => setSelected((current) => (current === key ? null : key)), []);
 
   // The label is temporary: it goes away by itself.
   useEffect(() => {
@@ -47,28 +99,10 @@ export default function CardCountsChart({ slices, caption, legendLabel, describe
     return () => clearTimeout(id);
   }, [selected]);
 
-  const config = Object.fromEntries(slices.map((s) => [s.key, { label: `${s.label} ${s.value}`, color: s.color }])) as ChartConfig;
-  const data = slices.map((s) => ({ name: s.key, value: s.value, fill: `var(--color-${s.key})` }));
   const current = slices.find((s) => s.key === selected);
-
-  /** One slice. The selected one slides outward along its middle angle; the others fade. */
-  const shape = (props: PieSectorShapeProps) => {
-    const key = slices[props.index]?.key;
-    const active = key !== undefined && key === selected;
-    const radians = ((props.midAngle ?? 0) * Math.PI) / 180;
-    return (
-      <Sector
-        {...props}
-        style={{
-          transform: active ? `translate(${Math.cos(radians) * POP_OUT}px, ${-Math.sin(radians) * POP_OUT}px)` : 'translate(0px, 0px)',
-          // Fade the others only when the selected stage actually has a slice to highlight.
-          opacity: current && current.value > 0 && !active ? 0.45 : 1,
-          transition: 'transform 180ms ease-out, opacity 180ms ease-out',
-          cursor: 'pointer',
-        }}
-      />
-    );
-  };
+  // The others fade only when the selected stage actually has a slice to highlight.
+  const fade = !!current && current.value > 0;
+  const selection = useMemo(() => ({ key: selected, fade }), [selected, fade]);
 
   return (
     <div className="flex flex-col items-center gap-3">
@@ -79,22 +113,9 @@ export default function CardCountsChart({ slices, caption, legendLabel, describe
         className="w-full"
         onClick={(e) => { if (!(e.target as Element).closest('.recharts-pie-sector')) setSelected(null); }}
       >
-        <ChartContainer config={config} className="mx-auto aspect-square max-h-[260px]">
-          <PieChart accessibilityLayer={false}>
-            {empty && <Pie data={[{ name: 'empty', value: 1 }]} dataKey="value" outerRadius="85%" fill="var(--border)" legendType="none" isAnimationActive={false} />}
-            <Pie
-              data={data}
-              dataKey="value"
-              nameKey="name"
-              outerRadius="85%"
-              stroke="var(--panel)"
-              strokeWidth={slices.filter((s) => s.value > 0).length > 1 ? 2 : 0} // a lone slice would show its seam as a stray line
-              isAnimationActive={false}
-              shape={shape}
-              onClick={(_, index) => { const s = slices[index]; if (s) toggle(s.key); }}
-            />
-          </PieChart>
-        </ChartContainer>
+        <Selection value={selection}>
+          <Disc slices={slices} onToggle={toggle} />
+        </Selection>
       </div>
 
       {/* Room is always reserved for the label, so showing it never makes the page jump. */}
