@@ -59,6 +59,18 @@ export function createAccountRepository(db: Database): AccountRepository {
       }
     }
 
+    if (want('group')) {
+      const members = new Map<string, string[]>();
+      const wm = where('group_id', 'group');
+      for (const r of await q.query<Row>(`SELECT group_id, deck_id FROM deck_group_members${wm.sql}`, wm.params)) {
+        members.set(r.group_id as string, [...(members.get(r.group_id as string) ?? []), r.deck_id as string]);
+      }
+      const w = where('id', 'group');
+      for (const r of await q.query<Row>(`SELECT id, name, created_at, updated_at FROM deck_groups${w.sql}`, w.params)) {
+        push('group', r.id as string, { name: r.name, decks: members.get(r.id as string) ?? [], createdAt: r.created_at, updatedAt: r.updated_at });
+      }
+    }
+
     if (want('card')) {
       const memberships = new Map<string, { deckId: string; addedAt: number }[]>();
       const w = where('card_id', 'card');
@@ -158,6 +170,24 @@ export function createAccountRepository(db: Database): AccountRepository {
           return;
         }
 
+        if (entity === 'group') {
+          await tx.run('DELETE FROM deck_group_members WHERE group_id = ?', [id]);
+          if (!doc) { await tx.run('DELETE FROM deck_groups WHERE id = ?', [id]); return; }
+          const updatedAt = doc.updatedAt as number;
+          await tx.run(
+            `INSERT INTO deck_groups (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, created_at = excluded.created_at, updated_at = excluded.updated_at`,
+            [id, doc.name as string, doc.createdAt as number, updatedAt],
+          );
+          for (const deckId of doc.decks as string[]) {
+            // A collection is in one group only. When two devices put it in two, the group changed last has it, on every device alike.
+            const [other] = await tx.query<Row>('SELECT g.id, g.updated_at FROM deck_group_members m JOIN deck_groups g ON g.id = m.group_id WHERE m.deck_id = ?', [deckId]);
+            if (other && ((other.updated_at as number) > updatedAt || (other.updated_at === updatedAt && (other.id as string) > id))) continue;
+            await tx.run('INSERT INTO deck_group_members (deck_id, group_id) VALUES (?, ?) ON CONFLICT(deck_id) DO UPDATE SET group_id = excluded.group_id', [deckId, id]);
+          }
+          return;
+        }
+
         if (entity === 'card') {
           if (!doc) { await tx.run('DELETE FROM cards WHERE id = ?', [id]); return; }
           const wanted: { deckId: string; addedAt: number }[] = [];
@@ -224,6 +254,7 @@ export function createAccountRepository(db: Database): AccountRepository {
 
     async rowExists(entity, id) {
       if (entity === 'deck') return (await db.query<Row>('SELECT 1 AS x FROM decks WHERE id = ?', [id])).length > 0;
+      if (entity === 'group') return (await db.query<Row>('SELECT 1 AS x FROM deck_groups WHERE id = ?', [id])).length > 0;
       if (entity === 'card') return (await db.query<Row>('SELECT 1 AS x FROM cards WHERE id = ?', [id])).length > 0;
       if (entity === 'schedule') {
         const cut = id.lastIndexOf('~');
@@ -260,6 +291,8 @@ export function createAccountRepository(db: Database): AccountRepository {
     async wipe() {
       await db.transaction(async (tx) => {
         await tx.run('DELETE FROM decks');
+        await tx.run('DELETE FROM deck_group_members');
+        await tx.run('DELETE FROM deck_groups');
         await tx.run('DELETE FROM cards'); // schedules, history and any leftover memberships go with them
         await tx.run('DELETE FROM sync_tombstones');
         await tx.run('DELETE FROM account_sync_state');

@@ -77,6 +77,7 @@ export function bookName(language: Language, canonical: string): string {
 
 const VALIDATION_KEYS: Record<ValidationCode, MessageKey> = {
   'deck-title-required': 'error.deckTitleRequired',
+  'group-name-required': 'error.groupNameRequired',
   'reference-required': 'error.referenceRequired',
   'verse-text-required': 'error.verseTextRequired',
 };

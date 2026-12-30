@@ -132,7 +132,8 @@ export function createAccountSync({ repo, backend, announce, online = () => (typ
       // Put in place. A card whose collections are only partly here is filed in those now and kept aside for the rest, so it joins them when they arrive.
       if (fits === 'all') await repo.unpark(it.entity, it.id); else await repo.park(it);
       const after = await repo.item(it.entity, it.id);
-      if (after) await repo.setAgreed([{ key, hash: after.hash, updatedAt: after.updatedAt }]); else await repo.forget([key]);
+      // (A group can come out without a collection that a newer group has: then the account is told, instead of being taken to agree.)
+      if (after && (it.entity !== 'group' || after.hash === remote.hash)) await repo.setAgreed([{ key, hash: after.hash, updatedAt: after.updatedAt }]); else await repo.forget([key]);
     }
     if (uid && cursor > 0) {
       const have = Number((await repo.getMeta(`cursor:${uid}`)) ?? 0);
@@ -170,7 +171,7 @@ export function createAccountSync({ repo, backend, announce, online = () => (typ
   type Refused = { entity: Entity; name: string };
   const describe = (entity: Entity, doc: Doc | null): Refused => ({
     entity,
-    name: String((entity === 'deck' ? doc?.title : entity === 'card' ? doc?.reference : '') ?? '').replace(/\s+/g, ' ').trim().slice(0, 60),
+    name: String((entity === 'deck' ? doc?.title : entity === 'group' ? doc?.name : entity === 'card' ? doc?.reference : '') ?? '').replace(/\s+/g, ' ').trim().slice(0, 60),
   });
 
   async function send(): Promise<Refused[]> {

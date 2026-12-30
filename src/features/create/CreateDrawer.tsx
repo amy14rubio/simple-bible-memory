@@ -1,9 +1,13 @@
-import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ChevronRight, Compass, FilePlus, Layers, Upload } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ChevronRight, Compass, FilePlus, Layers, Library, Upload } from 'lucide-react';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/shadcn/drawer';
 import { usePopupHistory } from '../../lib/usePopupHistory';
+import { toast } from '../../components/shadcn/toast';
+import { useRepositories } from '../../app/repositories';
 import { useSharing } from '../../app/sharing';
+import { NewGroupDrawer } from '../groups/NewGroupDrawer';
+import { loadGroupsOn } from '../groups/groupsSetting';
 import { useI18n } from '../../i18n/I18nProvider';
 
 const row = 'flex min-h-16 w-full items-center gap-4 rounded-2xl bg-foreground/[0.06] px-3.5 py-2.5 text-left hover:bg-foreground/10';
@@ -15,9 +19,32 @@ const row = 'flex min-h-16 w-full items-center gap-4 rounded-2xl bg-foreground/[
 export function CreateDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { available } = useSharing();
   usePopupHistory(open, () => onOpenChange(false));
+  const { groups, settings } = useRepositories();
+  const [groupsOn, setGroupsOn] = useState(false);
+  const [naming, setNaming] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setNaming(false);
+    let cancelled = false;
+    void loadGroupsOn(settings).then((on) => { if (!cancelled) setGroupsOn(on); });
+    return () => { cancelled = true; };
+  }, [open, settings]);
   const go = (to: string) => { onOpenChange(false); navigate(to, { replace: true }); };
+
+  const createGroup = async (name: string) => {
+    const group = await groups.create(name);
+    setNaming(false);
+    if (pathname === '/') onOpenChange(false);
+    else {
+      // The top drawer takes its own Back step out of the history first; then the screen changes in place of this drawer's.
+      await new Promise<void>((done) => { window.addEventListener('popstate', () => done(), { once: true }); window.setTimeout(done, 300); });
+      go('/');
+    }
+    toast.add({ title: t('groups.created', { group: group.name }), type: 'success' });
+  };
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
@@ -28,6 +55,7 @@ export function CreateDrawer({ open, onOpenChange }: { open: boolean; onOpenChan
         </DrawerHeader>
 
         <div className="grid gap-3 px-4">
+          {groupsOn && <Choice icon={<Library size={24} aria-hidden />} title={t('groups.new')} onClick={() => setNaming(true)} />}
           <Choice icon={<Layers size={24} aria-hidden />} title={t('common.newDeck')} onClick={() => go('/collections/new')} />
           <Choice icon={<FilePlus size={24} aria-hidden />} title={t('common.newCard')} onClick={() => go('/cards/new')} />
           <Choice icon={<Upload size={24} aria-hidden />} title={t('create.import')} onClick={() => go('/import')} />
@@ -35,6 +63,8 @@ export function CreateDrawer({ open, onOpenChange }: { open: boolean; onOpenChan
         </div>
 
         <div className="h-6" />
+        {/* Inside this drawer, so that this one draws back and peeks out from behind it (as with an "i" button's drawer). */}
+        <NewGroupDrawer open={open && naming} onClose={() => setNaming(false)} onCreate={createGroup} />
       </DrawerContent>
     </Drawer>
   );

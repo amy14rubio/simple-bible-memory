@@ -230,6 +230,23 @@ describe('only well-formed things are accepted', () => {
   });
 });
 
+describe('groups of collections', () => {
+  const put = (key: string, data: object) => setDoc(doc(as('alice'), 'users', 'alice', 'items', key), { ...data, syncedAt: serverTimestamp() });
+  const ok = { entity: 'group', deleted: false, name: 'New Testament', decks: ['a', 'b'], createdAt: 1, updatedAt: 1, v: 2 };
+  it('are accepted when well formed, and only then', async () => {
+    await assertSucceeds(put('group~g', ok));
+    await assertSucceeds(put('group~empty', { ...ok, decks: [] }));
+    await assertFails(put('group~x', { ...ok, name: '' }));
+    await assertFails(put('group~x', { ...ok, name: 'x'.repeat(201) }));
+    await assertFails(put('group~x', { ...ok, decks: 'a' }));
+    await assertFails(put('group~x', { ...ok, decks: Array.from({ length: 501 }, (_, i) => String(i)) }));
+    await assertFails(put('group~x', { ...ok, extra: 1 }));
+    await assertFails(put('deck~x', ok)); // name and kind must agree
+    await assertSucceeds(put('group~g', { entity: 'group', deleted: true, updatedAt: 2, v: 2 }));
+    await assertSucceeds(put('setting~groups_on', { entity: 'setting', deleted: false, key: 'groups_on', value: 1, updatedAt: 1, v: 2 }));
+  });
+});
+
 describe('deleting an account', () => {
   it('the person can remove everything of theirs, and only theirs', async () => {
     await backend('alice').push([deck('d1', 100), card('c1', 100)]);

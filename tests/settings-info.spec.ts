@@ -69,7 +69,7 @@ test('Account: Export data comes first, then sign in, and there is no Import row
   await expect(items.nth(1)).toContainText('Sign in');
   await expect(section.getByRole('link')).toHaveCount(0);
   await section.getByRole('button', { name: 'Account', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Account' })).toContainText('also backs up your collections, cards, study schedule and settings to your account');
+  await expect(page.getByRole('dialog', { name: 'Account' })).toContainText('also backs up your collections, groups, cards, study schedule and settings to your account');
 });
 
 test('the Privacy page\'s own "i" gives its summary, and Settings has just a Privacy & data row', async ({ page }) => {
