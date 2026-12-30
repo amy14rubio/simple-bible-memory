@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 const forceGuide = (page: Page) => page.addInitScript(() => localStorage.setItem('sbm-force-onboarding', '1'));
 const guide = (page: Page) => page.getByRole('dialog').filter({ has: page.locator('#coach-title') });
 const title = (page: Page) => guide(page).getByRole('heading', { level: 2 });
-const STEPS = ['Make it yours', 'Choose your cards', 'Fill-in-the-blank difficulty', 'New cards each day', 'Daily reminder', "Don't lose your cards", 'Need help?'];
+const STEPS = ['Make it yours', 'Choose how you study', 'Choose your cards', 'Fill-in-the-blank difficulty', 'New cards each day', 'Daily reminder', "Don't lose your cards", 'Need help?'];
 
 test.beforeEach(({ page }) => forceGuide(page));
 
@@ -24,7 +24,7 @@ test('each step highlights the row it talks about (the first one: language, them
   await page.goto('/#/settings');
   const look = page.locator('#settings-page [data-coach="look"]');
   for (const name of [/^Language/, /^Theme/, /^Font/]) await expect(look.getByRole('link', { name })).toBeVisible(); // all three are inside the highlighted part
-  const rows = [page.locator('#settings-page [data-coach="look"]'), page.getByRole('link', { name: /^Cards for each verse/ }), page.getByRole('link', { name: /^Fill-in-the-blanks difficulty/ }), page.getByRole('spinbutton', { name: 'New cards per day' }), page.getByRole('switch', { name: 'Remind me to study' }), page.locator('#settings-page section[aria-labelledby="backup"]'), page.getByRole('link', { name: 'How to use the app' })];
+  const rows = [page.locator('#settings-page [data-coach="look"]'), page.getByRole('link', { name: /^Study with/ }), page.getByRole('link', { name: /^Cards for each verse/ }), page.getByRole('link', { name: /^Fill-in-the-blanks difficulty/ }), page.getByRole('spinbutton', { name: 'New cards per day' }), page.getByRole('switch', { name: 'Remind me to study' }), page.locator('#settings-page section[aria-labelledby="backup"]'), page.getByRole('link', { name: 'How to use the app' })];
   for (const [i, row] of rows.entries()) {
     await expect(title(page)).toHaveText(STEPS[i]!);
     await page.waitForTimeout(250);
@@ -74,7 +74,7 @@ test.describe('in Spanish', () => {
     await page.goto('/#/settings');
     await expect(title(page)).toHaveText('Personaliza la app');
     await guide(page).getByRole('button', { name: 'Siguiente' }).click();
-    await expect(title(page)).toHaveText('Elige tus tarjetas');
+    await expect(title(page)).toHaveText('Elige cómo estudiar');
     await guide(page).getByRole('button', { name: 'Cerrar' }).click();
     await page.getByRole('button', { name: 'Cómo usar Ajustes' }).click();
     await expect(title(page)).toHaveText('Personaliza la app');
@@ -89,12 +89,12 @@ test.describe('going into a setting and back', () => {
   test('the guide carries on at the step it was on', async ({ page }) => {
     await page.goto('/#/settings');
     await guide(page).getByRole('button', { name: 'Next' }).click();
-    await expect(title(page)).toHaveText('Choose your cards');
+    await expect(title(page)).toHaveText('Choose how you study');
     await page.getByRole('link', { name: /^Theme/ }).click({ force: true }); // the page underneath stays tappable
     await expect(page).toHaveURL(/#\/settings\/theme$/);
     await expect(guide(page)).toHaveCount(0);
     await page.goBack();
-    await expect(title(page)).toHaveText('Choose your cards'); // not step 1 again
+    await expect(title(page)).toHaveText('Choose how you study'); // not step 1 again
     await expect(guide(page).locator('p.sr-only')).toHaveText(`Step 2 of ${STEPS.length}`);
     await guide(page).getByRole('button', { name: 'Close' }).click();
     await page.getByRole('link', { name: /^Theme/ }).click();
@@ -110,7 +110,7 @@ test.describe('going into a setting and back', () => {
     await page.getByRole('link', { name: /^Theme/ }).click({ force: true });
     await expect(page).toHaveURL(/#\/settings\/theme$/);
     await page.getByRole('link', { name: 'Back' }).first().click(); // the arrow at the top, as a person would
-    await expect(title(page)).toHaveText('Choose your cards'); // no need to press ? again
+    await expect(title(page)).toHaveText('Choose how you study'); // no need to press ? again
     await guide(page).getByRole('button', { name: 'Close' }).click();
     await page.getByRole('link', { name: /^Theme/ }).click();
     await page.getByRole('link', { name: 'Back' }).first().click();
@@ -123,7 +123,7 @@ test.describe('going into a setting and back', () => {
     await page.getByRole('link', { name: /^Language/ }).click({ force: true });
     await page.getByRole('group', { name: 'Language' }).getByRole('radio', { name: 'Español', exact: true }).check({ force: true });
     await page.goBack();
-    await expect(title(page)).toHaveText('Elige tus tarjetas');
+    await expect(title(page)).toHaveText('Elige cómo estudiar');
   });
 
   test('leaving Settings for somewhere else counts as closing the guide', async ({ page }) => {
@@ -146,7 +146,7 @@ test.describe('the box stays below the highlighted part when the page can scroll
       const page = await ctx.newPage();
       await forceGuide(page);
       await page.goto('/#/settings');
-      const anchors = ['look', 'kinds', 'blanks', 'new', 'reminders', 'backup', 'tour'];
+      const anchors = ['look', 'study-with', 'kinds', 'blanks', 'new', 'reminders', 'backup', 'tour'];
       for (const [i, anchor] of anchors.entries()) {
         await expect(title(page)).toHaveText(STEPS[i]!);
         await page.waitForTimeout(350);
@@ -171,3 +171,32 @@ test('the dimmed screen covers the whole screen, even a big one with the highlig
   const box = (await dim.boundingBox())!;
   expect(box).toMatchObject({ x: 0, y: 0, width: 1720, height: 1620 });
 });
+
+for (const [width, height] of [[390, 640], [390, 844], [1280, 720], [1280, 800], [1280, 900]] as const) {
+  test(`the box is in its place at once: it never shows above the highlighted part and then jumps below (${width}x${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/#/settings');
+    await expect(guide(page)).toBeVisible();
+    // Every place the box is seen in, looked at before and after each frame is drawn.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { seen: string[] }).seen = seen;
+      const look = () => {
+        const heading = document.querySelector('#coach-title');
+        const at = heading ? `${heading.textContent} at ${Math.round(heading.closest('[role=dialog]')!.getBoundingClientRect().top)}` : 'gone';
+        if (seen.at(-1) !== at) seen.push(at);
+      };
+      const drawn = new MessageChannel();
+      drawn.port1.onmessage = look;
+      const frame = () => { look(); drawn.port2.postMessage(0); requestAnimationFrame(frame); };
+      frame();
+    });
+    for (const next of STEPS.slice(1)) {
+      await guide(page).getByRole('button', { name: 'Next' }).click();
+      await expect(title(page)).toHaveText(next);
+      await page.waitForTimeout(150);
+    }
+    const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+    expect(seen.map((s) => s.replace(/ at -?\d+$/, '')), seen.join(' | ')).toEqual(STEPS); // each step in one place only
+  });
+}

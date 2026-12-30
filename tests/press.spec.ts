@@ -42,6 +42,7 @@ test('other tappable things (rows, the "i") answer a press too, and the "i" has 
   await page.mouse.up();
 
   const info = page.getByRole('button', { name: 'New cards per day', exact: true });
+  await info.scrollIntoViewIfNeeded();
   const infoBox = (await info.boundingBox())!;
   await page.mouse.move(infoBox.x + 10, infoBox.y + infoBox.height / 2);
   await page.mouse.down();
