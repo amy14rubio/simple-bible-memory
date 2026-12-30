@@ -763,7 +763,7 @@ export const en = {
   'widget.verses': '{count} verses',
   'widget.verse': '1 verse',
   'widget.noVerses': 'Add a collection of your own verses (or a public-domain translation) to see one here.',
-  'stats.totalCards': 'Total cards added',
+  'stats.totalCards': 'Verses added',
   'stats.memorized': 'Verses memorized',
   'stats.mastered': 'Verses mastered',
   'stats.days': 'Days since starting',
@@ -772,6 +772,7 @@ export const en = {
   'stats.bookProgress': '{memorized} of {total} memorized',
   'stats.memorizedNote': 'A verse counts as memorized once it graduates from learning.',
   'stats.counts': 'Card counts',
+  'stats.countsBoth': 'Each verse counts as two cards: one for remembering the passage, and one for remembering the reference.',
   'stats.legendLabel': 'Highlight a stage in the chart',
   'stats.slice': {
     one: '{label}: {count} card ({percent})',

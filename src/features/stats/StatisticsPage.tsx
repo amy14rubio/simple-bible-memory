@@ -61,7 +61,7 @@ export function StatisticsPage() {
   if (error) return <><AppBar back={back} title={t('stats.title')} /><Page><ErrorMessage error={error} /></Page></>;
   if (loading && !data) return <AppBar back={back} title={t('stats.title')} />;
   if (!data) return null;
-  const { list, overview: o } = data;
+  const { list, kinds, overview: o } = data;
   if (list.length === 0) {
     return (
       <>
@@ -104,15 +104,19 @@ export function StatisticsPage() {
             id="counts"
             title={t('stats.counts')}
             info={
-              <dl className="grid gap-4">
-                {stages.map((st) => (
-                  <div key={st.key} className="grid grid-cols-[1rem_1fr] items-baseline gap-x-3">
-                    <span aria-hidden className="size-3 translate-y-0.5 rounded-full border border-border" style={{ background: st.color }} />
-                    <dt className="font-semibold">{st.label}</dt>
-                    <dd className="col-start-2 text-muted">{st.info}</dd>
-                  </div>
-                ))}
-              </dl>
+              <div className="space-y-5">
+                {/* (with only one of the two kinds of card in use, there is one for each verse) */}
+                {kinds.length > 1 && <p className="text-base">{t('stats.countsBoth')}</p>}
+                <dl className="grid gap-4">
+                  {stages.map((st) => (
+                    <div key={st.key} className="grid grid-cols-[1rem_1fr] items-baseline gap-x-3">
+                      <span aria-hidden className="size-3 translate-y-0.5 rounded-full border border-border" style={{ background: st.color }} />
+                      <dt className="font-semibold">{st.label}</dt>
+                      <dd className="col-start-2 text-muted">{st.info}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             }
           />
           <Suspense fallback={<div aria-hidden className="mx-auto h-[260px]" />}>

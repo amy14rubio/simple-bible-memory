@@ -767,7 +767,7 @@ export const es: Dictionary = {
   'widget.verses': '{count} versículos',
   'widget.verse': '1 versículo',
   'widget.noVerses': 'Añade una carpeta con tus propios versículos (o una traducción de dominio público) para ver uno aquí.',
-  'stats.totalCards': 'Tarjetas añadidas',
+  'stats.totalCards': 'Versículos añadidos',
   'stats.memorized': 'Versículos memorizados',
   'stats.mastered': 'Versículos dominados',
   'stats.days': 'Días desde que empezaste',
@@ -778,6 +778,7 @@ export const es: Dictionary = {
   'stats.memorizedNote':
     'Un versículo cuenta como memorizado cuando termina la fase de aprendizaje.',
   'stats.counts': 'Tarjetas por etapa',
+  'stats.countsBoth': 'Cada versículo cuenta como dos tarjetas: una para recordar el pasaje y otra para recordar la referencia.',
   'stats.legendLabel': 'Resalta una etapa en el gráfico',
   'stats.slice': {
     one: '{label}: {count} tarjeta ({percent})',
