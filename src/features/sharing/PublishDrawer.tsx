@@ -152,7 +152,7 @@ export function PublishDrawer({ deck, onClose }: { deck: { id: string; title: st
 
                 {published ? (
                   <>
-                    <p role="status" className="rounded-lg bg-panel px-4 py-3 text-[0.9375rem]">{statusText()}</p>
+                    <p role="status" className="py-1 text-[0.9375rem]">{statusText()}</p>
                     {status?.state === 'blocked' && status.reason === 'rules' && (
                       <Button className="w-full" disabled={busy} onClick={() => setRules(true)}>{t('publish.reviewRules')}</Button>
                     )}
