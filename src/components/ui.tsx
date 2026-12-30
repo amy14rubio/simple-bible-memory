@@ -45,8 +45,8 @@ export function IconButton({ label, children, className = '', ...props }: Button
   );
 }
 
-export function IconLink({ to, label, children }: { to: string; label: string; children: ReactNode }) {
-  return <Link to={to} aria-label={label} className={iconButton}>{children}</Link>;
+export function IconLink({ to, label, state, children }: { to: string; label: string; state?: unknown; children: ReactNode }) {
+  return <Link to={to} state={state} aria-label={label} className={iconButton}>{children}</Link>;
 }
 
 /** Back arrow. With no `to` it goes back one step in history. */
@@ -55,7 +55,7 @@ export function BackButton({ to, label }: { to?: string; label?: string }) {
   const { t } = useI18n();
   const text = label ?? t('common.back');
   return to ? (
-    <IconLink to={to} label={text}><ChevronLeft size={22} aria-hidden /></IconLink>
+    <IconLink to={to} label={text} state={{ back: true }}><ChevronLeft size={22} aria-hidden /></IconLink>
   ) : (
     <IconButton label={text} onClick={() => navigate(-1)}><ChevronLeft size={22} aria-hidden /></IconButton>
   );

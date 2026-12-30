@@ -238,11 +238,18 @@ export class SpeakRunner {
     return null;
   }
 
-  async run(card: SpeakCard): Promise<CardResult> {
-    const { uiLang, verseLang } = this.o;
+  /** `askOnly`: the answer has been read already (the person stepped away to study its words), so it goes straight to the rating. */
+  async run(card: SpeakCard, { askOnly = false } = {}): Promise<CardResult> {
+    const { verseLang } = this.o;
     const ref = spokenReference(card.reference, verseLang);
     const recall = card.kind === 'recall';
     this.verseNorm = ` ${normalize(card.verseText)} `;
+
+    if (askOnly) {
+      const outcome = await this.askForRating();
+      if (outcome !== 'again') return outcome;
+      return this.readAndRate(card, ref);
+    }
 
     // 1. the prompt: just the reference (or the passage), with no instructions
     this.phase('prompt');
@@ -254,11 +261,15 @@ export class SpeakRunner {
     this.phase('listening');
     const heardOutcome = await this.listenToAnswer(verseLang);
     if (heardOutcome) return heardOutcome;
+    return this.readAndRate(card, ref);
+  }
 
+  private async readAndRate(card: SpeakCard, ref: string): Promise<CardResult> {
+    const { uiLang, verseLang } = this.o;
     // 3. read the correct answer (the person can cut in), then 4. ask for the rating
     for (;;) {
       this.phase('reading');
-      const reading = recall ? card.verseText : `${ref}.`;
+      const reading = card.kind === 'recall' ? card.verseText : `${ref}.`;
       const read = await this.sayListening(reading, verseLang, uiLang, this.acceptWhileReading(reading), true);
       if ('tap' in read) return SpeakRunner.fromTap(read.tap);
       if (read.value) {

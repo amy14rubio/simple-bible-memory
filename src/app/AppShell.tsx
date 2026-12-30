@@ -35,7 +35,8 @@ export function AppShell() {
   const navType = useNavigationType();
   // Which way this navigation went (so the new screen can come in from that side). Worked out once per screen change; nothing on the first screen.
   const previous = useRef(pathname);
-  const direction = useMemo(() => (previous.current === pathname ? null : directionOf(previous.current, pathname, navType)), [pathname, navType]);
+  const arrow = !!(location.state as { back?: boolean } | null)?.back; // a back arrow was tapped (it can lead to a longer address: from studying to the cards)
+  const direction = useMemo(() => (previous.current === pathname ? null : arrow ? 'back' : directionOf(previous.current, pathname, navType)), [pathname, navType, arrow]);
   useEffect(() => { previous.current = pathname; }, [pathname]);
   const [creating, setCreating] = useState(false);
   const column = useRef<HTMLDivElement>(null); // the top bar and the scrolling area: where a screen's main heading is looked for
@@ -103,7 +104,8 @@ export function AppShell() {
           (fixed). So the scrollbar runs only along the content, not behind the bars. */}
       <div ref={column} className="flex h-full min-w-0 flex-1 flex-col">
         <div ref={barBox} className={`shrink-0 ${width}`}><div ref={setSlot} /></div>
-        <main id={SCROLLER_ID} className={`min-h-0 flex-1 overflow-y-auto overscroll-y-contain [container-type:size] ${showNav ? 'pb-5' : ''}`}>
+        {/* (relative: what is placed inside it, such as text only for screen readers, scrolls with it and cannot make the whole app taller than the screen; overflow-x-hidden: a screen sliding in from the side must not bring up a scrollbar) */}
+        <main id={SCROLLER_ID} className={`relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain [container-type:size] ${showNav ? 'pb-5' : ''}`}>
           <div className={width}>{/* The whole screen is one block that comes in once per navigation: it fades in and slides in from the right going deeper, from the left going back (see above). */}
           <div ref={screen}><Outlet /></div></div>
         </main>

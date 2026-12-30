@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Card } from '../../domain/types';
 import { compareVerse, differences, paintComparison, type Comparison, type Segment } from '../../domain/study/compare';
 import type { Rating } from '../../domain/study/rating';
@@ -12,15 +12,22 @@ import { useVerseLang } from './verseLang';
 import { scroller } from '../../app/scroller';
 import { keepCaretInView } from './keepInView';
 import { CARD_PROMPT_ID, CardPrompt } from './cardPosition';
+import { useCardWordStudy } from '../wordstudy/useCardWordStudy';
 
 type Result = { comparison: Comparison; painted: ReturnType<typeof paintComparison> } | { revealedOnly: true };
+
+// One button for everything: if you typed something it is checked against the verse, if not it just reveals it.
+const grade = (verse: string, typed: string): Result => (typed.trim() ? { comparison: compareVerse(verse, typed), painted: paintComparison(verse, typed) } : { revealedOnly: true });
 
 const typedBox = () => document.querySelector<HTMLTextAreaElement>('#typed');
 
 export function TypeMode({ card, intervals, onRate }: { card: Card; intervals?: Record<Rating, string>; onRate: (r: Rating) => void }) {
   const { t } = useI18n();
-  const [typed, setTyped] = useState('');
-  const [result, setResult] = useState<Result>();
+  const answer = useRef<string>(undefined); // kept while the person is at this card's Interlinear page
+  const word = useCardWordStudy(card, () => answer.current);
+  const [typed, setTyped] = useState(word.kept ?? '');
+  answer.current = typed;
+  const [result, setResult] = useState<Result | undefined>(() => (word.reopened ? grade(card.verseText, typed) : undefined));
   const lang = useVerseLang();
 
   // A long passage grows past the bottom of the screen: the screen follows the line being written, also when the keyboard opens and takes room.
@@ -34,8 +41,7 @@ export function TypeMode({ card, intervals, onRate }: { card: Card; intervals?: 
     return () => { cancelAnimationFrame(frame); sizes.disconnect(); window.visualViewport?.removeEventListener('resize', later); };
   }, []);
 
-  // One button for everything: if you typed something it is checked against the verse, if not it just reveals it.
-  const check = () => setResult(typed.trim() ? { comparison: compareVerse(card.verseText, typed), painted: paintComparison(card.verseText, typed) } : { revealedOnly: true });
+  const check = () => setResult(grade(card.verseText, typed));
 
   return (
     <>
@@ -62,7 +68,7 @@ export function TypeMode({ card, intervals, onRate }: { card: Card; intervals?: 
         ) : 'comparison' in result && result.comparison.exact ? (
           // Everything right: just the verse, in green.
           <AnswerRegion labelOnly label={`${t('type.exact')} ${card.verseText}`}>
-            <p lang={lang} className="scripture whitespace-pre-line text-lg"><PaintedText segments={result.painted.expected} side="expected" /></p>
+            <p lang={lang} {...word.press} className="scripture whitespace-pre-line text-lg"><PaintedText segments={result.painted.expected} side="expected" /></p>
           </AnswerRegion>
         ) : (
           // One spoken line, so it is heard straight away with no swiping: the summary, what you typed, and the verse.
@@ -77,11 +83,11 @@ export function TypeMode({ card, intervals, onRate }: { card: Card; intervals?: 
           >
             {'comparison' in result && <Words label={t('type.yourAnswer')} segments={result.painted.typed} side="typed" />}
             {'comparison' in result ? (
-              <Words label={t('type.correctVerse')} segments={result.painted.expected} side="expected" />
+              <Words label={t('type.correctVerse')} segments={result.painted.expected} side="expected" press={word.press} />
             ) : (
               <div className="space-y-1">
                 <h2 className="text-sm font-medium text-muted">{t('type.correctVerse')}</h2>
-                <p lang={lang} className="scripture whitespace-pre-line text-lg">{card.verseText}</p>
+                <p lang={lang} {...word.press} className="scripture whitespace-pre-line text-lg">{card.verseText}</p>
               </div>
             )}
           </AnswerRegion>
@@ -89,6 +95,7 @@ export function TypeMode({ card, intervals, onRate }: { card: Card; intervals?: 
         {/* after the result, outside the groups above (which are hidden from screen readers: their name already reads the verse) */}
         {result && <Attribution code={card.translationCode} compact />}
       </div>
+      {word.drawer}
       <ActionBar>
         {!result ? (
           <Button className="w-full" onClick={check}>{t('study.showAnswer')}</Button>
@@ -100,12 +107,12 @@ export function TypeMode({ card, intervals, onRate }: { card: Card; intervals?: 
   );
 }
 
-function Words({ label, segments, side }: { label: string; segments: Segment[]; side: 'typed' | 'expected' }) {
+function Words({ label, segments, side, press }: { label: string; segments: Segment[]; side: 'typed' | 'expected'; /** Holding a word opens word study (the verse only, not what was typed). */ press?: ReturnType<typeof useCardWordStudy>['press'] }) {
   const lang = useVerseLang();
   return (
     <div className="space-y-1">
       <h2 className="text-sm font-medium text-muted">{label}</h2>
-      <p lang={lang} className="scripture whitespace-pre-line text-lg"><PaintedText segments={segments} side={side} /></p>
+      <p lang={lang} {...press} className="scripture whitespace-pre-line text-lg"><PaintedText segments={segments} side={side} /></p>
     </div>
   );
 }

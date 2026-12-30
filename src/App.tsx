@@ -19,6 +19,7 @@ import { LanguagePage } from './features/settings/LanguagePage';
 import { FontPage } from './features/settings/FontPage';
 import { CardKindsPage } from './features/settings/CardKindsPage';
 import { BlanksPage } from './features/settings/BlanksPage';
+import { OpenToPage, StudyWithPage } from './features/settings/StudyPrefsPages';
 import { VoicePage } from './features/settings/VoicePage';
 import { PrivacyPage } from './features/settings/PrivacyPage';
 import { AboutPage } from './features/settings/AboutPage';
@@ -89,6 +90,8 @@ export default function App() {
                     <Route path="settings/font" element={<FontPage />} />
                     <Route path="settings/card-kinds" element={<CardKindsPage />} />
                     <Route path="settings/blanks" element={<BlanksPage />} />
+                    <Route path="settings/open-to" element={<OpenToPage />} />
+                    <Route path="settings/study-with" element={<StudyWithPage />} />
                     <Route path="settings/voice" element={<VoicePage />} />
                     <Route path="settings/privacy" element={<PrivacyPage />} />
                     <Route path="settings/about" element={<AboutPage />} />

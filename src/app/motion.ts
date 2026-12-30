@@ -16,5 +16,6 @@ export function directionOf(from: string, to: string, action: 'PUSH' | 'POP' | '
   const b = TABS.indexOf(to);
   if (a >= 0 && b >= 0) return b > a ? 'forward' : 'back';
   if (action === 'POP') return 'back';
+  if (/^\/collections\/[^/]+\/cards$/.test(from) && to === from.slice(0, -'/cards'.length)) return 'forward'; // from a collection's cards on to studying it
   return depth(to) < depth(from) ? 'back' : 'forward';
 }

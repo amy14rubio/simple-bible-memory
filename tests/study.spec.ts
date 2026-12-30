@@ -180,13 +180,14 @@ test.describe('blanks with a word bank', () => {
       await page.mouse.down();
       await expect.poll(() => button.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a)).toBeLessThan(0.97); // held: smaller
       // Let go, and look at the new bank in the very next frames, while a leftover animation would still be running.
-      const moving = page.evaluate(() => new Promise<string[]>((done) => {
+      // (Listening is set up before letting go: started at the same time, it could miss the tap and wait for ever.)
+      await page.evaluate(() => { (window as unknown as { moving: Promise<string[]> }).moving = new Promise<string[]>((done) => {
         document.addEventListener('click', () => requestAnimationFrame(() => requestAnimationFrame(() => done(
           [...document.querySelectorAll('[role="group"] button')].filter((b) => b.getAnimations().length > 0 || getComputedStyle(b).transform !== 'none' || b === document.activeElement).map((b) => b.textContent ?? ''),
         ))), { once: true });
-      }));
+      }); });
       await page.mouse.up();
-      expect(await moving).toEqual([]);
+      expect(await page.evaluate(() => (window as unknown as { moving: Promise<string[]> }).moving)).toEqual([]);
     }
   });
 

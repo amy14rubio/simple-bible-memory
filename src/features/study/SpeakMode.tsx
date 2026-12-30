@@ -13,6 +13,7 @@ import { ActionBar, RatingBar } from './RatingBar';
 import { useVerseLang } from './verseLang';
 import { CardPrompt } from './cardPosition';
 import { keepInView } from './keepInView';
+import { useCardWordStudy } from '../wordstudy/useCardWordStudy';
 import { Attribution } from '../bible/Attribution';
 
 const COMMANDS = ['done', 'rate', 'repeat', 'skip', 'stop', 'speed'] as const;
@@ -68,9 +69,12 @@ export function SpeakMode({ card, kind, intervals, onRate, onSkip, onStop }: {
 }) {
   const { t, language } = useI18n();
   const verseLang = asSpeakLang(useVerseLang(), language);
-  const [phase, setPhase] = useState<Phase>('prompt');
+  const word = useCardWordStudy(card);
+  const [phase, setPhase] = useState<Phase>(word.reopened ? 'paused' : 'prompt');
   const [failed, setFailed] = useState(false);
   const [heard, setHeard] = useState('');
+  // While the word study drawer is open the app is quiet and stops listening; closing it goes on with the rating (the answer has been shown by then).
+  const studied = useRef(false);
   const runner = useRef<SpeakRunner | null>(null);
   const handlers = useRef({ onRate, onSkip, onStop });
   handlers.current = { onRate, onSkip, onStop };
@@ -85,6 +89,7 @@ export function SpeakMode({ card, kind, intervals, onRate, onSkip, onStop }: {
   }), []);
 
   useEffect(() => {
+    if (word.open) { studied.current = true; setPhase('paused'); return; }
     let live = true;
     let release: (() => void) | undefined;
     void keepScreenOn().then((r) => { if (live) release = r; else r(); });
@@ -99,15 +104,15 @@ export function SpeakMode({ card, kind, intervals, onRate, onSkip, onStop }: {
       onHeard: (text) => { if (live) setHeard(text); },
     });
     runner.current = r;
-    r.run({ reference: card.reference, verseText: card.verseText, kind }).then((result) => {
+    r.run({ reference: card.reference, verseText: card.verseText, kind }, { askOnly: studied.current }).then((result) => {
       if (!live) return;
       if (result.kind === 'rated') handlers.current.onRate(result.rating);
       else if (result.kind === 'skip') handlers.current.onSkip();
       else handlers.current.onStop();
     }, () => { if (live) setFailed(true); });
     return () => { live = false; r.cancel(); release?.(); };
-    // One run per card; the component is keyed by the card.
-  }, []);
+    // One run per card (the component is keyed by the card), and another after studying its words.
+  }, [word.open]);
 
   const revealed = phase === 'reading' || phase === 'asking' || phase === 'rating' || phase === 'paused' || phase === 'confirming';
   const showRatings = phase === 'asking' || phase === 'rating' || phase === 'paused' || phase === 'confirming';
@@ -129,13 +134,14 @@ export function SpeakMode({ card, kind, intervals, onRate, onSkip, onStop }: {
       <CardPrompt prompt={recall ? card.reference : card.verseText} />
       <div className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
         {recall ? <p lang={lang} className="font-serif text-4xl font-medium tracking-tight">{heading}</p>
-          : <p lang={lang} className="scripture whitespace-pre-line text-xl">{heading}</p>}
+          : <p lang={lang} {...(revealed ? word.press : {})} className="scripture whitespace-pre-line text-xl">{heading}</p>}
         {revealed && (
           recall
-            ? <><p ref={revealedEl} lang={lang} className="scripture whitespace-pre-line text-xl">{card.verseText}</p><Attribution code={card.translationCode} compact /></>
+            ? <><p ref={revealedEl} lang={lang} {...word.press} className="scripture whitespace-pre-line text-xl">{card.verseText}</p><Attribution code={card.translationCode} compact /></>
             : <p ref={revealedEl} lang={lang} className="font-serif text-4xl font-medium tracking-tight">{card.reference}</p>
         )}
       </div>
+      {word.drawer}
       <ActionBar>
         {/* What the app is doing, pinned here with the buttons so a long verse above can never push it off the screen. */}
         <div className="flex items-center justify-center gap-4">

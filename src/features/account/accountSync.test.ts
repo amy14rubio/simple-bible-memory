@@ -680,3 +680,26 @@ describe('what the account accepts (a mirror of firestore.rules)', () => {
     expect(live).toContain(`d.decks.size() <= ${BACKUP_LIMITS.collectionsPerCard}`);
   });
 });
+
+describe('a published collection deleted on another device', () => {
+  it('goes from this device too, but its public copy is left to the device where it was deleted (deleted signed out, it stays public)', async () => {
+    const { deck } = await seedA();
+    await A.db.run("UPDATE decks SET publish_id = 'pub1' WHERE id = ?", [deck.id]); // (not sharing.publish: it uses the real clock)
+    await signIn(A);
+    await signIn(B);
+    await settle(A, B);
+    expect((await B.sharing.getDeck(deck.id))!.publishId).toBe('pub1');
+
+    // On A: signed out, "Delete collection" (which says the public copy stays), then signed in again.
+    A.sync.stop();
+    signedIn.A = null;
+    await A.decks.delete(deck.id);
+    await A.sharing.clearDeckRemoval('pub1');
+    await signIn(A);
+    await settle(A, B);
+
+    expect(await titles(B)).toEqual([]);
+    expect(await A.sharing.pendingDeckRemovals()).toEqual([]);
+    expect(await B.sharing.pendingDeckRemovals()).toEqual([]); // B must not take the public copy down
+  });
+});

@@ -23,7 +23,7 @@ export function FlashcardMode({ card, intervals, onRate, onReveal }: { card: Car
         {revealed && (
           <div className="space-y-3">
             <AnswerRegion labelOnly label={`${t('study.answer')}: ${card.verseText}`}>
-              <p lang={lang} {...word.press} className="scripture select-none whitespace-pre-line text-xl [-webkit-touch-callout:none]">{card.verseText}</p>
+              <p lang={lang} {...word.press} className="scripture whitespace-pre-line text-xl">{card.verseText}</p>
             </AnswerRegion>
             {/* outside the group above, which is hidden from screen readers (its name already reads the verse) */}
             <Attribution code={card.translationCode} compact />

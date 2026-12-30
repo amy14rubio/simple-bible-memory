@@ -139,9 +139,11 @@ test.describe('split into separate verses', () => {
     await reference(page).fill('Psalm 130:1-2');
     await expect(splitButton(page)).toBeVisible();
     await expect(page.getByText(/To split, enter a chapter/)).toHaveCount(0); // no hint text
-    const form = (await page.locator('form').boundingBox())!;
-    const button = (await splitButton(page).boundingBox())!;
-    expect(Math.abs(button.x + button.width / 2 - (form.x + form.width / 2))).toBeLessThan(2); // centred
+    await expect(async () => { // (the screen may still be sliding in between the two measurements)
+      const form = (await page.locator('form').boundingBox())!;
+      const button = (await splitButton(page).boundingBox())!;
+      expect(Math.abs(button.x + button.width / 2 - (form.x + form.width / 2))).toBeLessThan(2); // centred
+    }).toPass({ timeout: 5000 });
     await passage(page).fill('');
     await expect(splitButton(page)).toHaveCount(0); // nothing to split
   });

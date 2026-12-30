@@ -27,7 +27,7 @@ const Passage = ({ text, code, study }: { text: string; code: string | null; stu
   const lang = useVerseLang();
   return (
     <>
-      <blockquote lang={lang} {...study?.press} className={`scripture whitespace-pre-line text-center text-xl ${study ? 'select-none [-webkit-touch-callout:none]' : ''}`}>{text}</blockquote>
+      <blockquote lang={lang} {...study?.press} className={`scripture whitespace-pre-line text-center text-xl`}>{text}</blockquote>
       <Attribution code={code} compact className="text-center" />
     </>
   );
@@ -60,14 +60,19 @@ export function IdentifyFlashcard({ card, intervals, onRate }: ModeProps) {
 
 type TypeResult = { typed: string; correct: boolean; suggestedRating: Rating; painted: ReturnType<typeof paintComparison> } | { revealedOnly: true };
 
+const grade = (reference: string, typed: string): TypeResult => (typed.trim() ? { typed: typed.trim(), ...checkReference(reference, typed), painted: paintComparison(reference, typed) } : { revealedOnly: true });
+
 /** Longer than any phone takes to bring its keyboard up and settle. */
 const KEYBOARD_OPENS_MS = 2000;
 
 /** Identify card, Type mode: see the passage and type which verse it is. One "Show answer" button. */
 export function IdentifyType({ card, intervals, onRate }: ModeProps) {
   const { t } = useI18n();
-  const [typed, setTyped] = useState('');
-  const [result, setResult] = useState<TypeResult>();
+  const answer = useRef<string>(undefined); // kept while the person is at this card's Interlinear page
+  const study = useCardWordStudy(card, () => answer.current);
+  const [typed, setTyped] = useState(study.kept ?? '');
+  answer.current = typed;
+  const [result, setResult] = useState<TypeResult | undefined>(() => (study.reopened ? grade(card.reference, typed) : undefined));
   const lang = useVerseLang();
   const box = useRef<HTMLDivElement>(null);
   // The card opens at the start of its passage, ready to write in (on a phone the keyboard opens). The box is below the passage, so under a long one it is
@@ -89,13 +94,13 @@ export function IdentifyType({ card, intervals, onRate }: ModeProps) {
   // Writing brings the box into view.
   useLayoutEffect(() => { if (typed) { release.current(); keepCaretInView(box.current?.querySelector('textarea') ?? null); } }, [typed]);
 
-  const check = () => setResult(typed.trim() ? { typed: typed.trim(), ...checkReference(card.reference, typed), painted: paintComparison(card.reference, typed) } : { revealedOnly: true });
+  const check = () => setResult(grade(card.reference, typed));
 
   return (
     <>
       <div className="flex flex-1 flex-col gap-6 pt-6">
         <CardPrompt prompt={t('study.promptName')} />
-        <Passage text={card.verseText} code={card.translationCode} />
+        <Passage text={card.verseText} code={card.translationCode} study={result ? study : undefined} />
         {!result ? (
           <div ref={box} className="space-y-2">
             <label htmlFor="typed-reference" className="sr-only">{t('identify.inputLabel')}</label>
@@ -139,6 +144,7 @@ export function IdentifyType({ card, intervals, onRate }: ModeProps) {
           </AnswerRegion>
         )}
       </div>
+      {study.drawer}
       <ActionBar>
         {!result ? (
           <Button className="w-full" onClick={check}>{t('study.showAnswer')}</Button>
@@ -154,13 +160,18 @@ export function IdentifyType({ card, intervals, onRate }: ModeProps) {
  * Identify card, Blanks mode: the verse is the blank, and you choose it from several options.
  * Falls back to typing when there are not enough options to make a fair choice.
  */
-export function IdentifyChoice({ card, references, sessionSeed, intervals, onRate }: ModeProps & { references: string[]; sessionSeed: string }) {
+export function IdentifyChoice({ card, references, sessionSeed: thisSession, intervals, onRate }: ModeProps & { references: string[]; sessionSeed: string }) {
   const { t } = useI18n();
+  // Back from this card's Interlinear page: the same options in the same order, with the one that was chosen.
+  const answer = useRef<{ sessionSeed: string; picked?: string }>(undefined);
+  const study = useCardWordStudy(card, () => answer.current);
+  const sessionSeed = study.kept?.sessionSeed ?? thisSession;
   const choices = useMemo(
     () => buildCitationChoices({ correct: card.reference, others: references.filter((r) => r !== card.reference), seed: `${sessionSeed}:${card.id}` }),
     [card, references, sessionSeed],
   );
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState(study.kept?.picked);
+  answer.current = { sessionSeed, picked };
   const lang = useVerseLang();
   if (!choices) return <IdentifyType card={card} intervals={intervals} onRate={onRate} />;
 
@@ -169,8 +180,9 @@ export function IdentifyChoice({ card, references, sessionSeed, intervals, onRat
     <>
       <div className="flex flex-1 flex-col gap-6 pt-6">
         <CardPrompt prompt={t('study.promptChoose')} />
-        <Passage text={card.verseText} code={card.translationCode} />
+        <Passage text={card.verseText} code={card.translationCode} study={picked === undefined ? undefined : study} />
       </div>
+      {study.drawer}
       {picked !== undefined && <AnswerRegion label={correct ? `${t('common.correct')}. ${card.reference}` : t('identify.wrongChoice', { answer: card.reference })} />}
       {/* The options are pinned at the bottom (like the word bank), so a long passage scrolls above them and they never sit against the edge. */}
       <ActionBar>

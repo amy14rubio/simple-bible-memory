@@ -34,9 +34,10 @@ export const DECK_STEPS: CoachStep[] = [
   { anchor: 'save', title: 'coach.deck.save.title', body: 'coach.deck.save.body' },
 ];
 
-/** The steps of the Settings guide, in order down the page: how it looks, what is studied, how hard the blanks are, how many new cards, reminders, backup, the tour. */
+/** The steps of the Settings guide, in order down the page: how it looks, the way to study, what is studied, how hard the blanks are, how many new cards, reminders, backup, the tour. */
 export const SETTINGS_STEPS: CoachStep[] = [
   { anchor: 'look', title: 'coach.settings.look.title', body: 'coach.settings.look.body' },
+  { anchor: 'study-with', title: 'coach.settings.studyWith.title', body: 'coach.settings.studyWith.body' },
   { anchor: 'kinds', title: 'coach.settings.kinds.title', body: 'coach.settings.kinds.body' },
   { anchor: 'blanks', title: 'coach.settings.blanks.title', body: 'coach.settings.blanks.body' },
   { anchor: 'new', title: 'coach.settings.new.title', body: 'coach.settings.new.body' },
@@ -215,15 +216,21 @@ function CoachSteps({ form, all, autofill, doneLabel, onDone, onClose, resumeKey
   // read next, rather than jumping above. The highlighted part is kept clear of the top bar.
   useLayoutEffect(() => {
     const el = step && rect && tipHeight ? find(form, step.anchor) : null;
-    if (!el || !rect) return;
+    if (!el || !tip.current) return;
+    const at = el.getBoundingClientRect(); // (as they are now: `rect` and `tipHeight` can still be the previous step's)
     const viewport = window.visualViewport?.height ?? window.innerHeight;
-    const shortfall = rect.bottom + 6 + 12 + tipHeight - (viewport - 8);
+    const shortfall = at.bottom + 6 + 12 + tip.current.offsetHeight - (viewport - 8);
     if (shortfall <= 0) return;
     const parent = scrollParent(el);
     const room = parent.scrollHeight - parent.clientHeight - parent.scrollTop;
-    const by = Math.min(shortfall, room, Math.max(0, rect.top - 6 - 72)); // 72: the top bar and a little space
-    if (by > 0) parent.scrollBy({ top: by, behavior: 'instant' as ScrollBehavior });
-  }, [rect, tipHeight, step, form]);
+    const by = Math.min(shortfall, room, Math.max(0, at.top - 6 - 72)); // 72: the top bar and a little space
+    if (by <= 0) return;
+    const before = parent.scrollTop;
+    parent.scrollBy({ top: by, behavior: 'instant' as ScrollBehavior });
+    // Measured at once, before anything is drawn: waiting for the scroll event would show the box above the part for a moment, then jump it below.
+    // (Not when nothing moved, being at the end already give or take part of a pixel: that would go round for ever.)
+    if (parent.scrollTop !== before) measure();
+  }, [rect, tipHeight, step, form, measure]);
 
   // After a step change the button takes focus (so a screen reader reads the new step, and a keyboard opened by the verse box closes).
   // (With no button to press, the note itself takes it.)

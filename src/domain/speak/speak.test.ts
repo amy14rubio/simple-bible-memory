@@ -195,6 +195,12 @@ describe('the app hearing its own voice while it reads the verse back', () => {
 });
 
 describe('one card, hands free', () => {
+  it('after studying the words of the verse it goes straight to the rating, and "again" still reads the verse', async () => {
+    const t = setup([['good']]);
+    expect(await t.runner.run(card, { askOnly: true })).toEqual({ kind: 'rated', rating: 3 });
+    expect(t.phases).toEqual(['asking', 'rating', 'confirming']);
+  });
+
   it('a tap still works when the recogniser never reports back after being stopped', async () => {
     const t = setup([['Be careful for nothing'], ['done']], { ratingWaitMs: 5 });
     let hang = false;
