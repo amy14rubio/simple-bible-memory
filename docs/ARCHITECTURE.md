@@ -77,7 +77,7 @@ How each mode treats each kind: Flashcard flips both ways (self-rated). Type: re
 
 **Siblings.** A verse's two cards are independent and can both come up on the same day (recall is listed before identify). "New cards per day" counts study cards. The home list and the open-deck screen show only how many cards are due today.
 
-**Extra practice** (deck menu, `?practice=1`): every card in the deck, never recorded, never in statistics. Regular study always records.
+**Extra practice** ("Keep practicing" when a deck is done for today, `?practice=1`): every card in the deck, never recorded, never in statistics. Regular study always records.
 
 - Text comparison rules (case, punctuation, apostrophes, hyphens, accents) are documented in `domain/study/normalize.ts` and tested.
 - Ratings from typed/blank modes are only *suggestions* (perfect = Good, 90%+ = Hard, else Again; never Easy). The learner decides.

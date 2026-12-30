@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CheckCheck, FolderInput, Plus, Search, Trash2, X } from 'lucide-react';
 import { useRepositories } from '../../app/repositories';
 import { useAsync } from '../../app/useAsync';
@@ -12,11 +12,10 @@ import { usePopupHistory } from '../../lib/usePopupHistory';
 import { deleteCardsWithUndo } from '../cards/undoDelete';
 import { moveCardsWithUndo } from '../cards/undoMove';
 import { MoveDrawer } from './MoveDrawer';
+import { ALL_DECKS, inCardsTab } from './cardsTab';
+import { useWide } from '../../app/useWide';
 import { asLang } from '../study/verseLang';
 import { Attribution } from '../bible/Attribution';
-
-/** The id used in the address for "All decks": /decks/all/cards. */
-export const ALL_DECKS = 'all';
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE_PX = 10;
@@ -30,6 +29,10 @@ export function CardBrowsePage() {
   const { id = '' } = useParams();
   const { decks, cards } = useRepositories();
   const navigate = useNavigate();
+  const location = useLocation();
+  // On a phone, as the Cards side of the bottom tab, this is a main screen: no back arrow, the tab leads back.
+  const wide = useWide();
+  const asTab = inCardsTab(location) && !wide;
   const [searching, setSearching] = useState(false);
   const rows = useRef<HTMLTableSectionElement>(null);
   useListMotion(rows); // searching and clearing a search change the list smoothly
@@ -75,7 +78,7 @@ export function CardBrowsePage() {
   if (loading && !data) {
     return (
       <>
-        <AppBar back={<BackButton to="/" label={t('common.backToDecks')} />} />
+        <AppBar back={!asTab && <BackButton to="/" label={t('common.backToDecks')} />} />
         <div aria-hidden className="w-full">
           <div className="flex border-b border-border py-3 text-sm text-muted"><div className="w-2/5 px-5"><Bar className="h-4 w-12" /></div><div className="flex-1 pr-5"><Bar className="h-4 w-16" /></div></div>
           {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
@@ -86,7 +89,7 @@ export function CardBrowsePage() {
     );
   }
   const deck = data?.all.find((d) => d.id === id);
-  if (!data || (!isAll && !deck)) return <><AppBar back={<BackButton to="/" label={t('common.backToDecks')} />} /><Page><ErrorMessage error={t('error.deckGone')} /></Page></>;
+  if (!data || (!isAll && !deck)) return <><AppBar back={!asTab && <BackButton to="/" label={t('common.backToDecks')} />} /><Page><ErrorMessage error={t('error.deckGone')} /></Page></>;
 
   const heading = isAll ? t('browse.headingAll') : t('browse.heading', { deck: deck!.title });
   const newCardTo = isAll ? '/cards/new' : `/cards/new?collection=${id}`; // in All decks you choose the deck inside the form
@@ -131,11 +134,11 @@ export function CardBrowsePage() {
         <SearchBar label={t('browse.search')} placeholder={t('browse.searchPlaceholder')} value={query} onChange={setQuery} backLabel={t('browse.searchClose')} onClose={() => { setSearching(false); setQuery(''); }} actions={<IconLink to={newCardTo} label={t('common.newCard')}><Plus size={22} aria-hidden /></IconLink>} />
       ) : (
         <AppBar
-          back={<BackButton to="/" label={t('common.backToDecks')} />}
+          back={!asTab && <BackButton to="/" label={t('common.backToDecks')} />}
           titleSlot={
             <>
               <h1 className="sr-only">{heading}</h1>
-              <DeckPicker label={t('browse.deck')} value={id} options={[{ value: ALL_DECKS, label: t('common.allDecks') }, ...data.all.map((d) => ({ value: d.id, label: d.title }))]} onChange={(v) => navigate(`/collections/${v}/cards`, { replace: true })} />
+              <DeckPicker label={t('browse.deck')} value={id} options={[{ value: ALL_DECKS, label: t('common.allDecks') }, ...data.all.map((d) => ({ value: d.id, label: d.title }))]} onChange={(v) => navigate(`/collections/${v}/cards`, { replace: true, state: asTab ? { cardsTab: true } : null })} />
             </>
           }
           actions={

@@ -138,14 +138,15 @@ test('both kinds: a verse\'s two cards can come up in the same session, recall f
   await expect(page.getByText('First example passage.')).toBeVisible(); // the same verse's identify card, same day
 });
 
-test('extra practice: from the collection menu, covers every card, and changes nothing', async ({ page }) => {
+test('extra practice covers every card, and changes nothing; it is not in the collection menu', async ({ page }) => {
   const id = await createDeck(page);
   await addCard(page, id, 'John 3:16', 'First example passage.');
   await openDeck(page, id);
   await page.getByRole('button', { name: 'Collection actions' }).click();
-  await expect(page.getByRole('link', { name: 'Extra practice', exact: true })).toBeVisible(); // just the label, no small print under it
-  await expect(page.getByText("Doesn't count toward your progress")).toHaveCount(0);
-  await page.getByRole('link', { name: /Extra practice/ }).click();
+  await expect(page.getByRole('link', { name: 'Edit collection' })).toBeVisible();
+  await expect(page.getByText('Extra practice')).toHaveCount(0);
+  await page.goto(`/#/collections/${id}?practice=1`); // where "Keep practicing" leads when a collection is done for today
+  await page.reload();
 
   await expect(page.getByRole('heading', { name: 'Extra practice' })).toBeVisible();
   await expect(page.getByText(/Nothing you do here counts toward your schedule or statistics/)).toBeVisible();

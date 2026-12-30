@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Download, EyeOff, Globe, List, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
+import { Download, EyeOff, Globe, List, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useRepositories } from '../../app/repositories';
 import { ConfirmDialog, Dialog, ErrorMessage, useErrorState } from '../../components/ui';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -9,7 +9,7 @@ import { PublishDrawer } from '../sharing/PublishDrawer';
 import { useSharing } from '../../app/sharing';
 import { useAsync } from '../../app/useAsync';
 
-const item = 'flex min-h-12 w-full items-center gap-3 border-b border-border text-left text-base hover:bg-surface';
+const item = 'flex min-h-12 w-full items-center gap-3 border-b border-border text-left text-base row-hover [--bleed:1.5rem]';
 /** The small line icon before each menu item: plain, in the text colour (muted), with no background. */
 const icon = 'shrink-0 text-muted';
 
@@ -57,7 +57,6 @@ export function DeckMenu({ deck, onClose, onDeleted }: {
         <nav aria-label={t('deckMenu.actions')} className="flex flex-col border-t border-border">
           <Link to={`/cards/new?collection=${shown?.id}`} onClick={onClose} className={item}><Plus size={20} aria-hidden className={icon} />{t('deckMenu.addCard')}</Link>
           <Link to={`/collections/${shown?.id}/cards`} onClick={onClose} className={item}><List size={20} aria-hidden className={icon} />{t('deckMenu.browse')}</Link>
-          <Link to={`/collections/${shown?.id}?practice=1`} onClick={onClose} className={item}><Repeat size={20} aria-hidden className={icon} />{t('deckMenu.extraPractice')}</Link>
           <Link to={`/collections/${shown?.id}/edit`} onClick={onClose} className={item}><Pencil size={20} aria-hidden className={icon} />{t('deckMenu.rename')}</Link>
           <button type="button" onClick={() => { if (deck) setExporting({ ids: [deck.id], title: deck.title }); onClose(); }} className={item}><Download size={20} aria-hidden className={icon} />{t('deckMenu.export')}</button>
           {share.available && <button type="button" onClick={() => { if (deck) setPublishing({ id: deck.id, title: deck.title }); onClose(); }} className={item}>{published ? <EyeOff size={20} aria-hidden className={icon} /> : <Globe size={20} aria-hidden className={icon} />}{published ? t('deckMenu.published') : t('deckMenu.publish')}</button>}

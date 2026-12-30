@@ -77,6 +77,13 @@ test('"You\'re done for today!" says when the next review is, and Keep practicin
   await page.goto(`/#/collections/${id}`);
   await expect(page.getByRole('heading', { name: "You're done for today!" })).toBeVisible();
   await expect(page.getByText(/Your next review is in/)).toBeVisible();
+  // the same two buttons as at the end of a review, the way back under the other one
+  const keep = page.getByRole('link', { name: 'Keep practicing' });
+  const back = page.locator('main').getByRole('link', { name: 'Back to collections' });
+  expect((await back.boundingBox())!.y).toBeGreaterThan((await keep.boundingBox())!.y);
+  await back.click();
+  await expect(page).toHaveURL(/#\/$/);
+  await page.goto(`/#/collections/${id}`);
   await page.getByRole('link', { name: 'Keep practicing' }).click();
   await expect(page.getByRole('heading', { name: 'Extra practice' })).toBeVisible(); // the existing Extra practice, the same feature
   await expect(page.getByRole('link', { name: /Flashcard/ })).toBeVisible();

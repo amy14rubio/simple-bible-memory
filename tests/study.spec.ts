@@ -284,7 +284,6 @@ test('regular study never mentions practice', async ({ page }) => {
   const id = await createDeck(page);
   await addCard(page, id, 'Example 1:1', 'One.');
   await openDeck(page, id);
-  // only what is visible: the closed deck menu keeps its "Extra practice" link in the page, hidden
   const visiblePractice = () => page.getByText(/practice/i).filter({ visible: true });
   await expect(visiblePractice()).toHaveCount(0);
   await study(page, id, 'flashcard');

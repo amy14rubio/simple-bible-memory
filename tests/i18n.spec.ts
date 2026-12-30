@@ -207,7 +207,6 @@ test.describe('the app in Spanish', () => {
     await page.getByRole('button', { name: 'Acciones de Versículos del camino' }).click();
     await expect(page.getByRole('link', { name: 'Añadir tarjeta' })).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('link', { name: 'Ver tarjetas' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Práctica extra', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Editar carpeta' })).toBeVisible();
     await page.getByRole('button', { name: 'Eliminar carpeta' }).click();
     await expect(page.getByRole('dialog')).toContainText('se eliminarán de forma permanente');
@@ -397,7 +396,7 @@ test.describe('accessibility in Spanish', () => {
       const audit = async (label: string) => {
         await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))); // a screen fades in when it opens
         const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-        expect(r.violations.map((v) => `${v.id}: ${v.help}`), `violations on ${label}`).toEqual([]);
+        expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.html} (${n.failureSummary})`).join(' | ')}`), `violations on ${label}`).toEqual([]);
       };
       await page.goto('/');
       await expect(page.getByText('Aún no hay carpetas')).toBeVisible();
@@ -405,6 +404,7 @@ test.describe('accessibility in Spanish', () => {
       const id = await esCreateDeck(page, 'Accesible');
       await esAddCard(page, id, 'Juan 3:16', 'Texto de ejemplo.');
       await page.goto('/');
+      await expect(page.locator('main').getByRole('link', { name: /Accesible/ })).toBeVisible(); // (loaded, so its fade has begun and is waited for)
       await audit('inicio');
       await page.getByRole('button', { name: 'Añadir' }).click();
       await audit('menú añadir');

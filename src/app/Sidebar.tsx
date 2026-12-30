@@ -2,7 +2,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ChartColumn, Layers, LibraryBig, PanelLeftClose, Plus } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { IconButton } from '../components/ui';
-import { ALL_DECKS } from '../features/decks/CardBrowsePage';
+import { ALL_DECKS } from '../features/decks/cardsTab';
 
 const item = (active: boolean) =>
   `flex min-h-11 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium ${active ? 'bg-surface text-foreground' : 'text-muted hover:bg-surface hover:text-foreground'}`;

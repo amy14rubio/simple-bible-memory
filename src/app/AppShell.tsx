@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
-import { ChartColumn, LibraryBig, PanelLeftOpen, Plus } from 'lucide-react';
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { ChartColumn, Layers, LibraryBig, PanelLeftOpen, Plus } from 'lucide-react';
 import { useI18n } from '../i18n/I18nProvider';
 import { useRouteAnnouncer } from './useRouteAnnouncer';
 import { useScrollToTop } from './useScrollToTop';
@@ -15,17 +15,23 @@ import { AccountSwitchDialog } from '../features/account/AccountSwitchDialog';
 import { AppBarSlot, IconButton } from '../components/ui';
 import { SCROLLER_ID } from './scroller';
 import { Sidebar } from './Sidebar';
+import { ALL_DECKS, inCardsTab } from '../features/decks/cardsTab';
 import { useSidebarOpen, useWide } from './useWide';
+import { useTabHint } from './useTabHint';
+import { useWalkthroughPhase } from '../features/onboarding/walkthrough';
 import { useKeyboardInset } from './useKeyboardInset';
+import { useScrollableMark } from './useScrollableMark';
 import { useLicensedText } from '../features/bible/useLicensedText';
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   `press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${isActive ? 'text-foreground' : 'text-muted'}`;
 
-/** Only the home screen has the bottom bar (as in the wireframes); every other screen has its own back arrow. */
+/** Only the home screen, as collections or as cards, has the bottom bar; every other screen has its own back arrow. */
 export function AppShell() {
   const { t } = useI18n();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const navigate = useNavigate();
   const navType = useNavigationType();
   // Which way this navigation went (so the new screen can come in from that side). Worked out once per screen change; nothing on the first screen.
   const previous = useRef(pathname);
@@ -44,6 +50,7 @@ export function AppShell() {
   useReminderSync();
   useWidgetSync();
   useKeyboardInset();
+  useScrollableMark();
   useLicensedText();
   const wide = useWide();
   const [open, setOpen] = useSidebarOpen();
@@ -67,7 +74,18 @@ export function AppShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
   // The bottom bar is for phones and tablets standing up; on a wide screen the sidebar replaces it.
-  const showNav = pathname === '/' && !wide;
+  const cardsTab = inCardsTab(location);
+  const showNav = (pathname === '/' || cardsTab) && !wide;
+  // The first tab shows the collections; tapped again it shows every card, and again, the collections. (Leaving the cards goes back in the history when
+  // it can, so switching to and fro does not pile up screens behind the phone's Back button.)
+  const guided = useWalkthroughPhase() !== null; // (the walkthrough is pointing at something else)
+  const hint = useTabHint(showNav && !cardsTab && !creating && !guided);
+  const switchTab = () => {
+    hint.found();
+    if (!cardsTab) navigate(`/collections/${ALL_DECKS}/cards`, { state: { cardsTab: true, fromHome: true } });
+    else if ((location.state as { fromHome?: boolean } | null)?.fromHome) navigate(-1);
+    else navigate('/', { replace: true });
+  };
   // The collection list, the statistics, Discover, a collection's page and its card list use the room; everything else is a reading column.
   const roomy = pathname === '/' || pathname === '/stats' || pathname === '/discover' || /^\/collections\/(?!new$)[^/]+(\/cards)?$/.test(pathname);
 
@@ -92,7 +110,10 @@ export function AppShell() {
         {showNav && (
           <nav aria-label={t('nav.main')} className="relative z-40 shrink-0 border-t border-border bg-background pb-[calc(0.75rem+var(--safe-bottom))]">
             <div className="mx-auto flex max-w-2xl items-center px-4">
-              <NavLink to="/" end className={tab}><LibraryBig size={22} aria-hidden />{t('nav.decks')}</NavLink>
+              <button type="button" aria-label={t(cardsTab ? 'nav.cardsSwitch' : 'nav.decksSwitch')} onClick={switchTab} className={tab({ isActive: true })}>
+                {cardsTab ? <Layers size={22} aria-hidden /> : <LibraryBig size={22} aria-hidden className={hint.wiggling ? 'tab-hint' : undefined} />}
+                {t(cardsTab ? 'nav.cards' : 'nav.decks')}
+              </button>
               <button
                 type="button"
                 data-coach="create"

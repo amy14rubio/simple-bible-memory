@@ -81,7 +81,7 @@ export function DeckHomePage() {
             </>
           ) : (
             <div className="py-6">
-              <DoneForToday deckId={id} nextDue={nextDue} as="h2" showBack={false} />
+              <DoneForToday deckId={id} nextDue={nextDue} as="h2" />
               {nextDue === null && stats.new === 0 && <p className="mx-auto mt-4 max-w-xs text-center text-muted">{t('deckHome.comeBack')}</p>}
             </div>
           )}
