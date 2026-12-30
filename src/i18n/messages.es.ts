@@ -417,6 +417,8 @@ export const es: Dictionary = {
   'coach.settings.replay': 'Cómo usar Ajustes',
   'coach.settings.look.title': 'Personaliza la app',
   'coach.settings.look.body': 'Elige tu idioma, tema y letra.',
+  'coach.settings.studyWith.title': 'Elige cómo estudiar',
+  'coach.settings.studyWith.body': 'Cuando tocas una carpeta, la app te pregunta cómo quieres estudiar. Si siempre estudias de la misma forma, elígela aquí y la app dejará de preguntarte.',
   'coach.settings.kinds.title': 'Elige tus tarjetas',
   'coach.settings.kinds.body': 'Cada versículo puede tener dos tarjetas: una pide el pasaje y la otra pregunta de qué versículo es. Elige ambas o escoge una de las dos tarjetas.',
   'coach.settings.blanks.title': 'Dificultad de los espacios en blanco',
@@ -675,6 +677,16 @@ export const es: Dictionary = {
   'kinds.recall.description': 'Ves la referencia del versículo y recuerdas el pasaje.',
   'kinds.identify.title': 'Identificar el versículo',
   'kinds.identify.description': 'Ves el pasaje y nombras el versículo.',
+  'settings.openTo': 'Abrir carpetas en',
+  'settings.openToHint':
+    'Lo que ves al tocar una carpeta. Estudiar te lleva a practicar. Tarjetas muestra su lista de versículos, con un botón Estudiar abajo.',
+  'openTo.study': 'Estudiar',
+  'openTo.cards': 'Tarjetas',
+  'settings.studyWith': 'Estudiar con',
+  'settings.studyWithHint':
+    'Elige una forma de estudiar y tus versículos empiezan enseguida. Para usar otra ese día, toca la flecha de volver mientras estudias.',
+  'studyWith.ask': 'Preguntar siempre',
+  'browse.study': 'Estudiar',
   'settings.blanks': 'Dificultad de llenar el espacio en blanco',
   'settings.blanksGroup': 'Dificultad de llenar el espacio en blanco',
   'settings.blanksHint':

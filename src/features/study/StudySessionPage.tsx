@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useRepositories } from '../../app/repositories';
 import { useAsync } from '../../app/useAsync';
 import { CircleHelp } from 'lucide-react';
@@ -26,6 +26,7 @@ import { loadNewPerDay } from './newPerDay';
 import { orderForToday, promoteDue, shuffle, type SessionEntry } from './queueOrder';
 import { DoneForToday } from './DoneForToday';
 import { displayText, withDisplayText } from '../../domain/bible/displayText';
+import { comesBackTo } from '../wordstudy/useCardWordStudy';
 import { startOfLocalDay } from '../../domain/scheduling/format';
 
 type Mode = 'flashcard' | 'type' | 'blanks' | 'speak';
@@ -97,7 +98,8 @@ function Session({ encouragement, verseLang, heading, deckId, mode, extraPractic
   const { reviews, scheduler, settings } = useRepositories();
   const navigate = useNavigate();
   const coach = useFlashcardCoach();
-  const [started, setStarted] = useState(mode !== 'speak');
+  const location = useLocation();
+  const [started, setStarted] = useState(() => mode !== 'speak' || (!!initialQueue[0] && comesBackTo(initialQueue[0].card.id, location))); // (back from the words of a spoken card: go on with it)
   const [queue, setQueue] = useState<SessionEntry[]>(initialQueue);
   const [index, setIndex] = useState(0);
   // Which cards were reviewed this session (a card seen twice in a learning step counts once).
@@ -219,7 +221,8 @@ function Session({ encouragement, verseLang, heading, deckId, mode, extraPractic
   );
 
   return (
-    <div className="relative flex min-h-[100cqh] flex-col">
+    // Nothing here can be selected (a long press studies a word, and must not bring up the phone's copy menu), except what is typed in a box.
+    <div className="relative flex min-h-[100cqh] select-none flex-col [-webkit-touch-callout:none] [&_textarea]:select-text">
       {bannerEl}
       {/* Not drawn, but screen readers can still read how far through the session you are. */}
       <progress className="sr-only" max={queue.length} value={index} aria-label={t('study.progress')} />

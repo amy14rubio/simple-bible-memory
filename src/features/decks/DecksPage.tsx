@@ -12,8 +12,9 @@ import { AppBar, ButtonLink, EmptyState, ErrorMessage, IconButton, IconLink, Sea
 import { DeckMenu } from './DeckMenu';
 import { loadCardKinds } from '../study/cardKinds';
 import { loadNewPerDay } from '../study/newPerDay';
+import { DEFAULT_PREFS, collectionPath, loadStudyPrefs } from '../study/studyPrefs';
 import { translate } from '../../i18n';
-import { walkthroughPhase } from '../onboarding/walkthrough';
+import { useWalkthroughPhase, walkthroughPhase } from '../onboarding/walkthrough';
 import { useI18n } from '../../i18n/I18nProvider';
 
 const STARTER_TITLES = [translate('en', 'starter.title'), translate('es', 'starter.title')];
@@ -39,7 +40,7 @@ const MOVE_TOLERANCE_PX = 10;
  * One deck in the list. Touch and hold it to start reordering (like pressing and holding a card to select it). While reordering, the
  * row has a handle to drag by, and tapping the deck does nothing, so a deck can never open by accident.
  */
-function DeckRow({ d, guide, wide, reordering, onMenu, onHold }: { d: Row; /** The one the walkthrough points at. */ guide: boolean; wide: boolean; reordering: boolean; onMenu: () => void; onHold: () => void }) {
+function DeckRow({ d, to, guide, wide, reordering, onMenu, onHold }: { d: Row; /** Where tapping it goes. */ to: string; /** The one the walkthrough points at. */ guide: boolean; wide: boolean; reordering: boolean; onMenu: () => void; onHold: () => void }) {
   const { t } = useI18n();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: d.id, disabled: !reordering, attributes: { roleDescription: t('decks.draggable') } });
   // On a phone the list is one column, so a deck only moves up and down; two to a row it can move both ways.
@@ -94,7 +95,7 @@ function DeckRow({ d, guide, wide, reordering, onMenu, onHold }: { d: Row; /** T
       ) : (
         <>
           <Link
-            to={`/collections/${d.id}`}
+            to={to}
             data-coach={guide ? 'open-collection' : undefined}
             draggable={false}
             onClick={(e) => { if (justHeld.current) { justHeld.current = false; e.preventDefault(); } }}
@@ -113,9 +114,12 @@ function DeckRow({ d, guide, wide, reordering, onMenu, onHold }: { d: Row; /** T
 export function DecksPage() {
   const { t } = useI18n();
   const { decks, reviews, settings } = useRepositories();
+  const [prefs, setPrefs] = useState(DEFAULT_PREFS);
+  const guided = useWalkthroughPhase() !== null; // the walkthrough goes through the collection's own screen, whatever the settings say
   const { data, error, loading, reload, refresh } = useAsync(async () => {
     const list = await decks.list();
     const due = await reviews.dueCounts({ newPerDay: await loadNewPerDay(settings), kinds: await loadCardKinds(settings) });
+    setPrefs(await loadStudyPrefs(settings));
     return list.map((d) => ({ ...d, due: due[d.id] ?? 0 }));
   }, [decks, reviews, settings]);
   useRefreshOnWrites(refresh);
@@ -246,7 +250,7 @@ export function DecksPage() {
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd} accessibility={{ announcements, screenReaderInstructions: { draggable: t('decks.dragInstructions') } }}>
         <SortableContext items={(shown ?? []).map((d) => d.id)} strategy={wide && shown && shown.length > 1 ? rectSortingStrategy : verticalListSortingStrategy}>
           <ul ref={list} className={`wide:grid wide:gap-3 wide:p-5 ${shown && shown.length > 1 ? 'wide:grid-cols-2' : ''}`}>
-            {shown?.map((d) => <DeckRow key={d.id} d={d} guide={d.id === guideTo} wide={wide} reordering={reordering} onMenu={() => setMenuFor(d)} onHold={() => { if (canReorder) setReordering(true); }} />)}
+            {shown?.map((d) => <DeckRow key={d.id} d={d} to={collectionPath(d, guided ? DEFAULT_PREFS : prefs)} guide={d.id === guideTo} wide={wide} reordering={reordering} onMenu={() => setMenuFor(d)} onHold={() => { if (canReorder) setReordering(true); }} />)}
           </ul>
         </SortableContext>
       </DndContext>

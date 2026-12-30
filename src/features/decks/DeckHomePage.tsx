@@ -9,6 +9,8 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n';
 import { loadCardKinds } from '../study/cardKinds';
 import { loadNewPerDay } from '../study/newPerDay';
+import { loadStudyPrefs } from '../study/studyPrefs';
+import { useWalkthroughPhase } from '../onboarding/walkthrough';
 import { DeckMenu } from './DeckMenu';
 import { DoneForToday } from '../study/DoneForToday';
 
@@ -36,20 +38,24 @@ export function DeckHomePage() {
       stats: await reviews.stats(id, kinds),
       queued: (await reviews.buildQueue(id, { newPerDay, kinds })).length,
       nextDue: await reviews.nextDue(id, kinds),
+      prefs: await loadStudyPrefs(settings),
     };
   }, [id, decks, reviews, settings]);
   useRefreshOnWrites(refresh);
+  const guided = useWalkthroughPhase() !== null;
 
   // While the collection loads: just the top bar with its back arrow (no placeholder shapes), so it is never blank.
   if (loading) return <AppBar back={<BackButton to="/" label={t('common.backToDecks')} />} />;
   if (!data?.deck) return <><AppBar back={<BackButton to="/" label={t('common.backToDecks')} />} /><Page><ErrorMessage error={t('error.deckGone')} /></Page></>;
-  const { deck, stats, queued, nextDue } = data;
+  const { deck, stats, queued, nextDue, prefs } = data;
+  // When collections open to their cards, this screen comes after them, so its arrow leads back there.
+  const afterCards = prefs.openTo === 'cards' && stats.total > 0 && !guided;
 
   return (
     <>
       <AppBar
         title={deck.title}
-        back={<BackButton to="/" label={t('common.backToDecks')} />}
+        back={afterCards ? <BackButton to={`/collections/${id}/cards`} label={t('common.back')} /> : <BackButton to="/" label={t('common.backToDecks')} />}
         actions={<IconButton label={t('deckHome.actions')} onClick={() => setMenuOpen(true)}><EllipsisVertical size={20} aria-hidden /></IconButton>}
       />
       {stats.total === 0 ? (

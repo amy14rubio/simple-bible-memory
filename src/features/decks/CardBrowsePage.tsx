@@ -14,6 +14,9 @@ import { moveCardsWithUndo } from '../cards/undoMove';
 import { MoveDrawer } from './MoveDrawer';
 import { ALL_DECKS, inCardsTab } from './cardsTab';
 import { useWide } from '../../app/useWide';
+import { loadCardKinds } from '../study/cardKinds';
+import { loadNewPerDay } from '../study/newPerDay';
+import { loadStudyPrefs, studyPath } from '../study/studyPrefs';
 import { asLang } from '../study/verseLang';
 import { Attribution } from '../bible/Attribution';
 
@@ -27,7 +30,7 @@ const MOVE_TOLERANCE_PX = 10;
 export function CardBrowsePage() {
   const { t } = useI18n();
   const { id = '' } = useParams();
-  const { decks, cards } = useRepositories();
+  const { decks, cards, reviews, settings } = useRepositories();
   const navigate = useNavigate();
   const location = useLocation();
   // On a phone, as the Cards side of the bottom tab, this is a main screen: no back arrow, the tab leads back.
@@ -44,7 +47,14 @@ export function CardBrowsePage() {
   const press = useRef<{ timer: number; x: number; y: number } | null>(null);
   const justSelected = useRef(false); // a long press ends with a click, which must not also toggle the card
   const isAll = id === ALL_DECKS;
-  const { data, loading, refresh } = useAsync(async () => ({ all: await decks.list(), list: isAll ? await cards.listAll() : await cards.listByDeck(id) }), [id, isAll, decks, cards]);
+  const { data, loading, refresh } = useAsync(async () => {
+    const prefs = await loadStudyPrefs(settings);
+    // When collections open to their cards (a setting), studying starts from here: where the floating Study button goes.
+    const study = !isAll && prefs.openTo === 'cards'
+      ? studyPath(id, (await reviews.buildQueue(id, { newPerDay: await loadNewPerDay(settings), kinds: await loadCardKinds(settings) })).length, prefs)
+      : null;
+    return { all: await decks.list(), list: isAll ? await cards.listAll() : await cards.listByDeck(id), study };
+  }, [id, isAll, decks, cards, reviews, settings]);
 
   // Anything saved elsewhere (for example Undo on a toast) refreshes the list.
   useRefreshOnWrites(refresh);
@@ -91,6 +101,7 @@ export function CardBrowsePage() {
   const deck = data?.all.find((d) => d.id === id);
   if (!data || (!isAll && !deck)) return <><AppBar back={!asTab && <BackButton to="/" label={t('common.backToDecks')} />} /><Page><ErrorMessage error={t('error.deckGone')} /></Page></>;
 
+  const study = data.list.length > 0 && !selecting && !searching ? data.study : null;
   const heading = isAll ? t('browse.headingAll') : t('browse.heading', { deck: deck!.title });
   const newCardTo = isAll ? '/cards/new' : `/cards/new?collection=${id}`; // in All decks you choose the deck inside the form
   const q = query.trim().toLowerCase();
@@ -149,6 +160,7 @@ export function CardBrowsePage() {
           }
         />
       )}
+      <div className={study ? 'flex min-h-[100cqh] flex-col' : undefined}>
       <p role="status" className="sr-only">{announce}</p>
       {/* Press-and-hold is the quick way in; this is the way in for the keyboard and screen readers, so it comes first. */}
       {!selecting && data.list.length > 0 && <button type="button" onClick={() => startSelecting()} className="sr-only focus:not-sr-only focus:m-3 focus:rounded-lg focus:border focus:border-border focus:px-4 focus:py-2">{t('browse.select')}</button>}
@@ -205,6 +217,13 @@ export function CardBrowsePage() {
         </table>
       )}
       {data.list.length > 0 && shown.length === 0 && <p className="px-5 py-10 text-center text-muted">{t('browse.noMatch', { query })}</p>}
+      {/* It floats over the list, and has its own room at the end of it, so it never hides the last card. Taps beside it reach the cards. */}
+      {study && (
+        <div className={`pointer-events-none sticky bottom-0 mt-auto flex justify-center pt-4 ${asTab ? '' : 'pb-[calc(1.25rem+var(--safe-bottom))]'}`}>
+          <ButtonLink to={study} className="pointer-events-auto min-w-40 shadow-lg">{t('browse.study')}</ButtonLink>
+        </div>
+      )}
+      </div>
       <ConfirmDialog
         open={confirmingDelete}
         title={t('browse.deleteTitle', { count: selected.size })}

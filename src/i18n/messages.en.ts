@@ -421,6 +421,8 @@ export const en = {
   'coach.settings.replay': 'How to use Settings',
   'coach.settings.look.title': 'Make it yours',
   'coach.settings.look.body': 'Choose your language, theme and font.',
+  'coach.settings.studyWith.title': 'Choose how you study',
+  'coach.settings.studyWith.body': 'When you tap a collection, the app asks how you want to study. If you always study the same way, choose it here and the app will stop asking.',
   'coach.settings.kinds.title': 'Choose your cards',
   'coach.settings.kinds.body': 'Each verse can have two cards: one asks for the passage, the other asks which verse it is. Choose both, or pick one of the two cards.',
   'coach.settings.blanks.title': 'Fill-in-the-blank difficulty',
@@ -670,6 +672,16 @@ export const en = {
   'kinds.recall.description': 'You see the verse reference and recall the passage.',
   'kinds.identify.title': 'Identify the verse',
   'kinds.identify.description': 'You see the passage and name the verse.',
+  'settings.openTo': 'Open collections to',
+  'settings.openToHint':
+    'What you see when you tap a collection. Study takes you to practice. Cards shows its list of verses, with a Study button at the bottom.',
+  'openTo.study': 'Study',
+  'openTo.cards': 'Cards',
+  'settings.studyWith': 'Study with',
+  'settings.studyWithHint':
+    'Pick a way to study and your verses start right away. To use another one that day, tap the back arrow while you study.',
+  'studyWith.ask': 'Ask every time',
+  'browse.study': 'Study',
   'settings.blanks': 'Fill-in-the-blanks difficulty',
   'settings.blanksGroup': 'Blanks difficulty',
   'settings.blanksHint':
