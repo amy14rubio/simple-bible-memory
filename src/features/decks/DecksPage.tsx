@@ -74,7 +74,7 @@ function DeckRow({ d, guide, wide, reordering, onMenu, onHold }: { d: Row; /** T
       onPointerCancel={cancelPress}
       onPointerLeave={cancelPress}
       onContextMenu={(e) => e.preventDefault()} // the phone's "touch and hold a link" menu must not take over
-      className={`flex select-none items-center border-b border-border bg-background pr-2 [-webkit-touch-callout:none] wide:rounded-xl wide:border ${isDragging ? 'relative z-10 opacity-90 shadow-lg' : ''}`}
+      className={`flex select-none items-center border-b border-border bg-background pr-2 [-webkit-touch-callout:none] wide:rounded-xl wide:border ${reordering ? '' : 'hover:bg-surface'} ${isDragging ? 'relative z-10 opacity-90 shadow-lg' : ''}`}
     >
       {reordering ? (
         <>
@@ -98,12 +98,12 @@ function DeckRow({ d, guide, wide, reordering, onMenu, onHold }: { d: Row; /** T
             data-coach={guide ? 'open-collection' : undefined}
             draggable={false}
             onClick={(e) => { if (justHeld.current) { justHeld.current = false; e.preventDefault(); } }}
-            className={`${body} hover:bg-surface wide:rounded-l-xl`}
+            className={`${body} wide:rounded-l-xl`}
           >
             <span className="truncate font-serif text-lg">{d.title}</span>
             {badge}
           </Link>
-          <IconButton label={t('decks.actionsFor', { title: d.title })} onClick={onMenu}><EllipsisVertical size={20} aria-hidden /></IconButton>
+          <IconButton className="hover:bg-foreground/10" label={t('decks.actionsFor', { title: d.title })} onClick={onMenu}><EllipsisVertical size={20} aria-hidden /></IconButton>
         </>
       )}
     </li>

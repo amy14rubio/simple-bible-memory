@@ -80,7 +80,7 @@ export function RemindersSection() {
         {/* On Android only: an "i" with what to do when reminders arrive late (the system can hold a not-exact reminder back). */}
         {notifier.available && isAndroidApp() ? <InfoLabel title={t('settings.reminders')} info={t('reminders.androidTip')} className="-my-2.5" /> : t('settings.reminders')}
       </h2>
-      <div className="rounded-3xl bg-panel px-5 py-1 [&>*:last-child]:border-b-0">
+      <div className="overflow-hidden rounded-3xl bg-panel px-5 py-1 [&>*:last-child]:border-b-0">
       {!notifier.available ? (
         <div data-coach="reminders" className={row}>
           <span id="reminders-switch-label" className="sr-only">{t('reminders.switch')}</span>
@@ -99,7 +99,7 @@ export function RemindersSection() {
               <ul aria-label={t('reminders.list')}>
                 {state.reminders.map((r) => (
                   <li key={r.id}>
-                    <button type="button" onClick={() => setEditing(r)} className={`${row} w-full text-left hover:bg-surface`}>
+                    <button type="button" onClick={() => setEditing(r)} className={`${row} w-full text-left row-hover`}>
                       <span className="min-w-0">
                         <span className="block">{summary(r)}</span>
                         <span className="block truncate text-sm text-muted">{r.message.trim() || t('reminders.defaultMessage')}</span>
@@ -110,7 +110,7 @@ export function RemindersSection() {
                 ))}
               </ul>
               {state.reminders.length < MAX_REMINDERS && (
-                <button type="button" onClick={() => setEditing(newReminder(new Date(), crypto.randomUUID()))} className={`${row} w-full justify-start text-left hover:bg-surface`}>
+                <button type="button" onClick={() => setEditing(newReminder(new Date(), crypto.randomUUID()))} className={`${row} w-full justify-start text-left row-hover`}>
                   <Plus size={20} aria-hidden className="shrink-0" />
                   <span>{t('reminders.add')}</span>
                 </button>

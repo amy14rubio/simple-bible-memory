@@ -54,7 +54,7 @@ export function WordStudyDrawer({ target, onClose, onLeave, hidePage = false }: 
 
   return (
     <Drawer open={open} onOpenChange={(o) => { if (!o) onClose(); }} showSwipeHandle>
-      <DrawerContent className="mx-auto max-h-[90dvh] max-w-2xl overflow-y-auto pb-[calc(1.5rem+var(--safe-bottom))]" closeLabel={t('common.close')}>
+      <DrawerContent className="mx-auto max-w-2xl pb-[calc(1.5rem+var(--safe-bottom))]" closeLabel={t('common.close')}>
         <DrawerHeader className="px-6 pb-2 pt-1 group-data-[swipe-axis=y]/drawer-popup:text-left">
           <DrawerTitle className="font-serif text-2xl font-medium tracking-tight">{title}</DrawerTitle>
           <DrawerDescription className="sr-only">{target?.reference}</DrawerDescription> {/* the title already says it, for the eye */}

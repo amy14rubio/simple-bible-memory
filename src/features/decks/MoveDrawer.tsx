@@ -16,7 +16,7 @@ export function MoveDrawer({ open, count, decks, onPick, onClose }: { open: bool
         <ul className="max-h-[60dvh] overflow-y-auto border-t border-border">
           {decks.map((d) => (
             <li key={d.id} className="border-b border-border last:border-b-0">
-              <button type="button" onClick={() => onPick(d.id)} className="flex min-h-14 w-full items-center px-6 py-2 text-left font-serif text-lg hover:bg-surface">
+              <button type="button" onClick={() => onPick(d.id)} className="flex min-h-14 w-full items-center px-6 py-2 text-left font-serif text-lg hover:bg-foreground/[0.06]">
                 <span className="truncate">{d.title}</span>
               </button>
             </li>

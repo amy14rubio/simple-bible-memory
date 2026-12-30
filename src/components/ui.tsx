@@ -388,7 +388,7 @@ export function CheckList<T extends string>({ label, name, value, options, onCha
       {options.map((o) => (
         <label
           key={o.value}
-          className="relative flex min-h-14 cursor-pointer items-center gap-3 border-b border-border px-1 hover:bg-surface has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-ring"
+          className="relative flex min-h-14 cursor-pointer items-center gap-3 border-b border-border px-1 hover:bg-foreground/[0.06] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-ring"
         >
           <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} onClick={() => onSelect?.(o.value)} className="peer absolute inset-0 size-full cursor-pointer opacity-0" />
           {o.leading}
