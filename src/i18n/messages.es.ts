@@ -687,7 +687,7 @@ export const es: Dictionary = {
   'groups.new': 'Nuevo grupo',
   'groups.create': 'Crear',
   'groups.name': 'Nombre del grupo',
-  'groups.namePlaceholder': 'p. ej. Cartas de Pablo',
+  'groups.namePlaceholder': 'Ej. Cartas de Pablo',
   'groups.moved': '{title} se movió a {group}',
   'groups.movedOut': '{title} ya no está en un grupo',
   'groups.actions': 'Acciones del grupo',

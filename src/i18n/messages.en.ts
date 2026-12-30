@@ -682,7 +682,7 @@ export const en = {
   'groups.new': 'New group',
   'groups.create': 'Create',
   'groups.name': 'Group name',
-  'groups.namePlaceholder': 'e.g. Pauline Epistles',
+  'groups.namePlaceholder': 'Ex. Pauline Epistles',
   'groups.moved': '{title} moved to {group}',
   'groups.movedOut': '{title} is no longer in a group',
   'groups.actions': 'Group actions',
