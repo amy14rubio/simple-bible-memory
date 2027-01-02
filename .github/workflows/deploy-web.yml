@@ -37,7 +37,7 @@ jobs:
           for f in public/landing/note/anki-list-1.webp public/landing/note/verse-habacuc-2.webp public/landing/note/verse-psalm-73.webp src/domain/bible/catalogue.json src/domain/bible/languageNames.json; do
             test -s "$f" || { echo "Missing $f: not deploying."; exit 1; }
           done
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
