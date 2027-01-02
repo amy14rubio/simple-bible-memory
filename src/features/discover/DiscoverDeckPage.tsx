@@ -6,6 +6,7 @@ import { AppBar, BackButton, Button, EmptyState, ErrorMessage, IconButton, Page,
 import { useAsync } from '../../app/useAsync';
 import { useRepositories } from '../../app/repositories';
 import { loadBackends } from '../sharing/backend';
+import { displayText } from '../../domain/bible/displayText';
 import { useI18n } from '../../i18n/I18nProvider';
 import { PUBLIC_SCHEMA_VERSION } from '../../domain/sharing/version';
 import { deckSummary, useLanguageNames } from './names';
@@ -102,7 +103,7 @@ export function DiscoverDeckPage() {
               <p lang={deck.language} className="font-serif font-medium">{c.reference}</p>
               {isLicensed(c.translation)
                 ? <><p className="text-[0.9375rem] leading-normal text-muted">{t('discover.textAfterImport')}</p><Attribution code={c.translation} compact /></>
-                : <p lang={deck.language} className={`scripture text-[0.9375rem] leading-normal text-muted ${showAll ? '' : 'line-clamp-2'}`}>{c.verseText}</p>}
+                : <p lang={deck.language} className={`scripture text-[0.9375rem] leading-normal text-muted ${showAll ? '' : 'line-clamp-2'}`}>{displayText(c.verseText)}</p>}
             </div>
           ))}
           {/* More cards than the preview, or a verse the preview cuts short with "…": either way there is more to show. */}

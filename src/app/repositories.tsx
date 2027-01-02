@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { Database } from '../data/database';
 import { createDeckRepository, type DeckRepository } from '../data/repositories/deckRepository';
+import { createGroupRepository, type GroupRepository } from '../data/repositories/groupRepository';
 import { createCardRepository, type CardRepository } from '../data/repositories/cardRepository';
 import { createSettingsRepository, type SettingsRepository } from '../data/repositories/settingsRepository';
 import { createReviewRepository, type ReviewRepository } from '../data/repositories/reviewRepository';
@@ -13,6 +14,7 @@ import { createScheduler, type Scheduler } from '../domain/scheduling/scheduler'
 
 export interface Repositories {
   decks: DeckRepository;
+  groups: GroupRepository;
   cards: CardRepository;
   settings: SettingsRepository;
   reviews: ReviewRepository;
@@ -33,6 +35,7 @@ export function RepositoriesProvider({ db, children }: { db: Database; children:
       const watched = watchWrites(db); // anything saved through this is announced, which is how published decks notice edits
       return {
         decks: createDeckRepository(watched),
+        groups: createGroupRepository(watched),
         cards: createCardRepository(watched),
         settings: createSettingsRepository(watched),
         reviews: createReviewRepository(watched, scheduler),

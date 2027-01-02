@@ -15,7 +15,7 @@ async function deckOfVerses(page: Page, n = VERSES.length) {
 const study = (page: Page, id: string, mode: string) => page.goto(`/#/collections/${id}/study/${mode}`);
 /** The verse on the current card ("Card 2 of 5. John 3:16" is what a screen reader hears). */
 const currentRef = async (page: Page) => (await page.locator('#card-prompt').innerText()).replace(/^Card \d+ of \d+\.\s*/, '').trim();
-const setNewPerDay = async (page: Page, n: number) => { await page.goto('/#/settings'); await page.getByLabel('New cards per day').fill(String(n)); await page.getByRole('link', { name: 'Back to collections' }).click(); };
+const setNewPerDay = async (page: Page, n: number) => { await page.goto('/#/settings'); await expect(page.getByLabel('New cards per day')).not.toHaveValue(''); /* the saved number has loaded: typed over it halfway, 2 could become 25 */ await page.getByLabel('New cards per day').fill(String(n)); await page.getByRole('link', { name: 'Back to collections' }).click(); };
 
 test('switching modes continues the same list, in the same order, where it left off', async ({ page }) => {
   const id = await deckOfVerses(page);
@@ -77,6 +77,13 @@ test('"You\'re done for today!" says when the next review is, and Keep practicin
   await page.goto(`/#/collections/${id}`);
   await expect(page.getByRole('heading', { name: "You're done for today!" })).toBeVisible();
   await expect(page.getByText(/Your next review is in/)).toBeVisible();
+  // the same two buttons as at the end of a review, the way back under the other one
+  const keep = page.getByRole('link', { name: 'Keep practicing' });
+  const back = page.locator('main').getByRole('link', { name: 'Back to collections' });
+  expect((await back.boundingBox())!.y).toBeGreaterThan((await keep.boundingBox())!.y);
+  await back.click();
+  await expect(page).toHaveURL(/#\/$/);
+  await page.goto(`/#/collections/${id}`);
   await page.getByRole('link', { name: 'Keep practicing' }).click();
   await expect(page.getByRole('heading', { name: 'Extra practice' })).toBeVisible(); // the existing Extra practice, the same feature
   await expect(page.getByRole('link', { name: /Flashcard/ })).toBeVisible();

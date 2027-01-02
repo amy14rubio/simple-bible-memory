@@ -166,6 +166,42 @@ test.describe('blanks with a word bank', () => {
     await expect(page.getByRole('button', { name: /^Again/ })).toBeVisible(); // rating buttons appear once every blank is done
   });
 
+  test('nothing in the next bank gives the answer away: no word is moving or focused after a tap', async ({ page }) => {
+    const id = await createDeck(page);
+    await addCard(page, id, 'Example 3:1', 'Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima.');
+    await setCardKinds(page, 'Recall the passage');
+    await setBlankDifficulty(page, 'Extreme');
+    await study(page, id, 'blanks');
+    const bank = page.getByRole('group', { name: 'Word bank' });
+    for (const word of ['Alpha', 'bravo', 'charlie', 'delta']) { // the right word each time: its button used to live on as the next right word, still springing back
+      const button = bank.getByRole('button', { name: word, exact: true });
+      const box = (await button.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await expect.poll(() => button.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a)).toBeLessThan(0.97); // held: smaller
+      // Let go, and look at the new bank in the very next frames, while a leftover animation would still be running.
+      // (Listening is set up before letting go: started at the same time, it could miss the tap and wait for ever.)
+      await page.evaluate(() => { (window as unknown as { moving: Promise<string[]> }).moving = new Promise<string[]>((done) => {
+        document.addEventListener('click', () => requestAnimationFrame(() => requestAnimationFrame(() => done(
+          [...document.querySelectorAll('[role="group"] button')].filter((b) => b.getAnimations().length > 0 || getComputedStyle(b).transform !== 'none' || b === document.activeElement).map((b) => b.textContent ?? ''),
+        ))), { once: true });
+      }); });
+      await page.mouse.up();
+      expect(await page.evaluate(() => (window as unknown as { moving: Promise<string[]> }).moving)).toEqual([]);
+    }
+  });
+
+  test('a long press selects no text, in the verse or in the word bank', async ({ page }) => {
+    const id = await createDeck(page);
+    await addCard(page, id, 'Example 3:1', 'Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima.');
+    await setCardKinds(page, 'Recall the passage');
+    await study(page, id, 'blanks');
+    const bank = page.getByRole('group', { name: 'Word bank' });
+    for (const part of [page.locator('p.scripture'), page.getByText('Example 3:1', { exact: true }), bank, bank.getByRole('button').first()]) await expect(part).toHaveCSS('user-select', 'none');
+    await page.locator('p.scripture').dblclick({ position: { x: 5, y: 20 } }); // would select a word
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe('');
+  });
+
   test('Extreme: every word is a blank, all the same size, still filled by tapping from a bank of 8; then you rate it', async ({ page }) => {
     const id = await createDeck(page);
     await addCard(page, id, 'Example 5:1', 'In the beginning God created the heavens and the earth.');
@@ -249,7 +285,6 @@ test('regular study never mentions practice', async ({ page }) => {
   const id = await createDeck(page);
   await addCard(page, id, 'Example 1:1', 'One.');
   await openDeck(page, id);
-  // only what is visible: the closed deck menu keeps its "Extra practice" link in the page, hidden
   const visiblePractice = () => page.getByText(/practice/i).filter({ visible: true });
   await expect(visiblePractice()).toHaveCount(0);
   await study(page, id, 'flashcard');

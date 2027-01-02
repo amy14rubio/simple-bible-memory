@@ -20,6 +20,9 @@ import { CONTACT_EMAIL } from '../discover/contact';
 import { encouragementDefault } from '../study/encouragement';
 import { loadCardKindSetting } from '../study/cardKinds';
 import { MAX_NEW_PER_DAY, loadNewPerDay } from '../study/newPerDay';
+import { DEFAULT_PREFS, loadStudyPrefs } from '../study/studyPrefs';
+import { openToLabel, studyWithLabel } from './StudyPrefsPages';
+import { loadGroupsOn, saveGroupsOn } from '../groups/groupsSetting';
 import { RemindersSection } from '../reminders/RemindersSection';
 
 const THEME_LABEL = { system: 'settings.themeSystem', light: 'settings.themeLight', dark: 'settings.themeDark', custom: 'settings.themeCustom' } as const;
@@ -27,7 +30,7 @@ const THEME_LABEL = { system: 'settings.themeSystem', light: 'settings.themeLigh
 const row = 'flex min-h-13 items-center justify-between gap-4 border-b border-border py-1.5';
 const heading = 'mb-2.5 px-2 font-serif text-xl'; // px-2: the title is nudged in a little from the panel's edge
 /** One group of settings: a grey panel like the sections of Statistics, its rows divided by thin lines (none under the last one). */
-const panel = 'rounded-3xl bg-panel px-5 py-1 [&>*:last-child]:border-b-0';
+const panel = 'overflow-hidden rounded-3xl bg-panel px-5 py-1 [&>*:last-child]:border-b-0';
 
 export function SettingsPage() {
   const { t, preference: languagePreference } = useI18n();
@@ -43,6 +46,9 @@ export function SettingsPage() {
   const [newPerDay, setNewPerDay] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [kinds, setKinds] = useState<CardKindSetting>('both');
+  const [groupsOn, setGroupsOn] = useState(false);
+  const groupsTouched = useRef(false); // (the same)
+  const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [encouragement, setEncouragement] = useState(true);
   const encouragementTouched = useRef(false); // a tap before the saved value has loaded must not be undone by it
 
@@ -53,6 +59,8 @@ export function SettingsPage() {
   useEffect(() => {
     loadNewPerDay(settings).then((n) => setNewPerDay(String(n)));
     loadCardKindSetting(settings).then(setKinds);
+    loadStudyPrefs(settings).then(setPrefs);
+    loadGroupsOn(settings).then((on) => { if (!groupsTouched.current) setGroupsOn(on); });
     settings.get<Difficulty>('blank_difficulty').then((d) => d && DIFFICULTIES.includes(d) && setDifficulty(d));
     settings.get<boolean>('encouragement').then((on) => { if (!encouragementTouched.current) setEncouragement(on ?? encouragementDefault()); });
   }, [settings]);
@@ -71,21 +79,21 @@ export function SettingsPage() {
           <h2 id="personalization" className={heading}>{t('settings.personalization')}</h2>
           {/* Language, theme and font are one step of the Settings guide (they are all about how the app looks and reads). */}
           <div data-coach="look" className={panel}>
-            <Link to="/settings/language" className={`${valueRow} hover:bg-surface`}>
+            <Link to="/settings/language" className={`${valueRow} row-hover`}>
               <span>{t('settings.language')}</span>
               <span className="flex items-center gap-1 text-muted">
                 {languagePreference === 'system' ? t('settings.languageSystem') : LANGUAGES.find((l) => l.code === languagePreference)?.name}
                 <ChevronRight size={20} aria-hidden />
               </span>
             </Link>
-            <Link to="/settings/theme" className={`${valueRow} hover:bg-surface`}>
+            <Link to="/settings/theme" className={`${valueRow} row-hover`}>
               <span>{t('settings.theme')}</span>
               <span className="flex items-center gap-1 text-muted">
                 {t(THEME_LABEL[preference])}
                 <ChevronRight size={20} aria-hidden />
               </span>
             </Link>
-            <Link to="/settings/font" className={`${valueRow} hover:bg-surface`}>
+            <Link to="/settings/font" className={`${valueRow} row-hover`}>
               <span>{t('settings.font')}</span>
               <span className="flex min-w-0 items-center gap-1 text-muted">
                 <span className="truncate">{fontFamily ?? t('fonts.default')}</span>
@@ -98,21 +106,40 @@ export function SettingsPage() {
         <section aria-labelledby="study">
           <h2 id="study" className={heading}>{t('settings.study')}</h2>
           <div className={panel}>
-          <Link to="/settings/card-kinds" data-coach="kinds" className={`${valueRow} hover:bg-surface`}>
+          <div className={row}>
+            <span id="groups-label" className="sr-only">{t('settings.groups')}</span>
+            <InfoLabel title={t('settings.groups')} info={t('settings.groupsHint')} />
+            <Switch checked={groupsOn} labelledBy="groups-label" onChange={(on) => { groupsTouched.current = true; setGroupsOn(on); void saveGroupsOn(settings, on); }} />
+          </div>
+          <Link to="/settings/open-to" className={`${valueRow} row-hover`}>
+            <span>{t('settings.openTo')}</span>
+            <span className="flex items-center gap-1 text-muted">
+              {t(openToLabel(prefs.openTo))}
+              <ChevronRight size={20} aria-hidden />
+            </span>
+          </Link>
+          <Link to="/settings/study-with" data-coach="study-with" className={`${valueRow} row-hover`}>
+            <span>{t('settings.studyWith')}</span>
+            <span className="flex items-center gap-1 text-muted">
+              {t(studyWithLabel(prefs.studyWith))}
+              <ChevronRight size={20} aria-hidden />
+            </span>
+          </Link>
+          <Link to="/settings/card-kinds" data-coach="kinds" className={`${valueRow} row-hover`}>
             <span>{t('settings.kindsLegend')}</span>
             <span className="flex items-center gap-1 text-muted">
               {t(`kinds.${kinds}.title` as MessageKey)}
               <ChevronRight size={20} aria-hidden />
             </span>
           </Link>
-          <Link to="/settings/blanks" data-coach="blanks" className={`${valueRow} hover:bg-surface`}>
+          <Link to="/settings/blanks" data-coach="blanks" className={`${valueRow} row-hover`}>
             <span>{t('settings.blanks')}</span>
             <span className="flex items-center gap-1 text-muted">
               {t(`difficulty.${difficulty}` as MessageKey)}
               <ChevronRight size={20} aria-hidden />
             </span>
           </Link>
-          <Link to="/settings/voice" className={`${row} hover:bg-surface`}>
+          <Link to="/settings/voice" className={`${row} row-hover`}>
             <span>{t('settings.voice')}</span>
             <ChevronRight size={20} aria-hidden className="text-muted" />
           </Link>
@@ -127,7 +154,7 @@ export function SettingsPage() {
               max={MAX_NEW_PER_DAY}
               value={newPerDay}
               onChange={(e) => changeNew(e.target.value)}
-              className="w-20 rounded-lg border border-border bg-surface px-3 py-2 text-center text-base"
+              className="number-centred w-20 rounded-lg border border-border bg-surface px-3 py-2 text-center text-base"
             />
           </div>
           <div className={row}>
@@ -161,7 +188,7 @@ export function SettingsPage() {
               </div>
             );
           })()}
-          <button type="button" onClick={() => setExporting({ ids: null, title: t('export.everything') })} className={`${row} w-full text-left hover:bg-surface`}>
+          <button type="button" onClick={() => setExporting({ ids: null, title: t('export.everything') })} className={`${row} w-full text-left row-hover`}>
             <span>{t('export.titleAll')}</span>
             <ChevronRight size={20} aria-hidden className="shrink-0 text-muted" />
           </button>
@@ -171,21 +198,21 @@ export function SettingsPage() {
               {share.user ? (
                 <>
                   {share.accountStatus.state === 'off' && <div className={row}><span className="min-w-0 truncate">{t('account.signedInAs', { name: share.user.displayName ?? share.user.email ?? '' })}</span></div>}
-                  <button type="button" onClick={() => void share.signOut()} className={`${row} w-full text-left hover:bg-surface`}>
+                  <button type="button" onClick={() => void share.signOut()} className={`${row} w-full text-left row-hover`}>
                     <span>{t('account.signOut')}</span>
                   </button>
-                  <button type="button" onClick={() => setConfirmingDelete(true)} className={`${row} w-full text-left text-danger hover:bg-surface`}>
+                  <button type="button" onClick={() => setConfirmingDelete(true)} className={`${row} w-full text-left text-danger row-hover`}>
                     <span>{t('account.delete')}</span>
                   </button>
                 </>
               ) : (
                 <>
-                  <button type="button" disabled={!share.authLoaded} onClick={() => { share.signIn().then(() => setAccountError(undefined), () => setAccountError(t('publish.signInFailed'))); }} className={`${row} w-full text-left hover:bg-surface disabled:opacity-60`}>
+                  <button type="button" disabled={!share.authLoaded} onClick={() => { share.signIn().then(() => setAccountError(undefined), () => setAccountError(t('publish.signInFailed'))); }} className={`${row} w-full text-left row-hover disabled:opacity-60`}>
                     <span>{t('account.signIn')}</span>
                     <ChevronRight size={20} aria-hidden className="shrink-0 text-muted" />
                   </button>
                   {appleSignInSupported() && (
-                    <button type="button" disabled={!share.authLoaded} onClick={() => { share.signInWithApple().then(() => setAccountError(undefined), () => setAccountError(t('publish.signInFailed'))); }} className={`${row} w-full text-left hover:bg-surface disabled:opacity-60`}>
+                    <button type="button" disabled={!share.authLoaded} onClick={() => { share.signInWithApple().then(() => setAccountError(undefined), () => setAccountError(t('publish.signInFailed'))); }} className={`${row} w-full text-left row-hover disabled:opacity-60`}>
                       <span className="flex items-center gap-2"><AppleLogo />{t('account.signInApple')}</span>
                       <ChevronRight size={20} aria-hidden className="shrink-0 text-muted" />
                     </button>
@@ -199,19 +226,19 @@ export function SettingsPage() {
         <section aria-labelledby="about">
           <h2 id="about" className={heading}>{t('settings.about')}</h2>
           <div className={panel}>
-          <Link to="/settings/about" className={`${row} hover:bg-surface`}>
+          <Link to="/settings/about" className={`${row} row-hover`}>
             <span>{t('about.row')}</span>
             <ChevronRight size={20} aria-hidden className="shrink-0 text-muted" />
           </Link>
-          <Link to="/settings/credits" className={`${row} hover:bg-surface`}>
+          <Link to="/settings/credits" className={`${row} row-hover`}>
             <span>{t('credits.row')}</span>
             <ChevronRight size={20} aria-hidden className="shrink-0 text-muted" />
           </Link>
-          <Link to="/welcome" data-coach="tour" className={`${row} hover:bg-surface`}>
+          <Link to="/welcome" data-coach="tour" className={`${row} row-hover`}>
             <span>{t('onboarding.tour')}</span>
             <ChevronRight size={20} aria-hidden className="shrink-0 text-muted" />
           </Link>
-          <Link to="/settings/privacy" className={`${row} hover:bg-surface`}>
+          <Link to="/settings/privacy" className={`${row} row-hover`}>
             <span>{t('privacy.row')}</span>
             <ChevronRight size={20} aria-hidden className="shrink-0 text-muted" />
           </Link>

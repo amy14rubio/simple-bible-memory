@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRepositories } from '../app/repositories';
 import { X } from 'lucide-react';
@@ -6,6 +6,7 @@ import { Button, IconButton } from './ui';
 import type { MessageKey } from '../i18n';
 import { useI18n } from '../i18n/I18nProvider';
 import { onboardingDisabledForTests } from '../features/onboarding/onboarding';
+import { useWalkthroughPhase, walkthroughPhase } from '../features/onboarding/walkthrough';
 
 /** The settings that remember a guide was seen (finished or closed). */
 export const COACH_ADD_DONE = 'coach_add_done';
@@ -13,6 +14,7 @@ export const COACH_DECK_DONE = 'coach_deck_done';
 export const COACH_SETTINGS_DONE = 'coach_settings_done';
 export const COACH_FLASHCARD_DONE = 'coach_flashcard_done';
 export const COACH_INTERLINEAR_DONE = 'coach_interlinear_done';
+export const COACH_STATS_DONE = 'coach_stats_done';
 
 export interface CoachStep { anchor: string; title: MessageKey; body: MessageKey; /** Only while Autofill is on (true) or off (false); a step with no value is always shown. */ autofill?: boolean }
 /** In order down the screen. A step whose field is not on the screen (Autofill, when it is not offered) is left out. */
@@ -32,9 +34,10 @@ export const DECK_STEPS: CoachStep[] = [
   { anchor: 'save', title: 'coach.deck.save.title', body: 'coach.deck.save.body' },
 ];
 
-/** The steps of the Settings guide, in order down the page: how it looks, what is studied, how hard the blanks are, how many new cards, reminders, backup, the tour. */
+/** The steps of the Settings guide, in order down the page: how it looks, the way to study, what is studied, how hard the blanks are, how many new cards, reminders, backup, the tour. */
 export const SETTINGS_STEPS: CoachStep[] = [
   { anchor: 'look', title: 'coach.settings.look.title', body: 'coach.settings.look.body' },
+  { anchor: 'study-with', title: 'coach.settings.studyWith.title', body: 'coach.settings.studyWith.body' },
   { anchor: 'kinds', title: 'coach.settings.kinds.title', body: 'coach.settings.kinds.body' },
   { anchor: 'blanks', title: 'coach.settings.blanks.title', body: 'coach.settings.blanks.body' },
   { anchor: 'new', title: 'coach.settings.new.title', body: 'coach.settings.new.body' },
@@ -70,7 +73,7 @@ const resume = new Map<string, number>();
  * Save. It is five short steps with no Skip button: the X (or Escape) closes it, the last button ends it, and it is remembered.
  * The "?" on the screen starts it again.
  */
-export function useCoach(isNew: boolean, doneSetting: string, resumeKey?: string) {
+export function useCoach(isNew: boolean, doneSetting: string, resumeKey?: string, /** The walkthrough has reached this screen: show the guide even if it was seen before. */ guided = false) {
   const { settings } = useRepositories();
   // Open from the start if the guide was under way when the person went into one of its own pages (even if they had seen it before and
   // replayed it with the ? button): it carries on until they close it with the X.
@@ -81,12 +84,13 @@ export function useCoach(isNew: boolean, doneSetting: string, resumeKey?: string
     void settings.get<boolean>(doneSetting).then((done) => { if (!cancelled && !done) setOpen(true); });
     return () => { cancelled = true; };
   }, [isNew, settings, doneSetting]);
+  useEffect(() => { if (guided) setOpen(true); }, [guided]);
   const start = useCallback(() => setOpen(true), []);
   const close = useCallback(() => { setOpen(false); void settings.set(doneSetting, true); }, [settings, doneSetting]);
   return { open, start, close };
 }
-export const useAddCoach = (isNewCard: boolean) => useCoach(isNewCard, COACH_ADD_DONE);
-export const useDeckCoach = (isNewDeck: boolean) => useCoach(isNewDeck, COACH_DECK_DONE);
+export const useAddCoach = (isNewCard: boolean) => useCoach(isNewCard, COACH_ADD_DONE, undefined, useWalkthroughPhase() === 'card' && isNewCard);
+export const useDeckCoach = (isNewDeck: boolean) => useCoach(isNewDeck, COACH_DECK_DONE, undefined, useWalkthroughPhase() === 'collection' && isNewDeck);
 export const useSettingsCoach = () => useCoach(true, COACH_SETTINGS_DONE, 'settings');
 /**
  * The Flashcard tip is not a spotlight but a note in the middle of the screen, and it comes up the first time an answer is shown (that is when
@@ -98,12 +102,13 @@ export function useFlashcardCoach() {
   const start = useCallback(() => setOpen(true), []);
   const close = useCallback(() => { setOpen(false); void settings.set(COACH_FLASHCARD_DONE, true); }, [settings]);
   const answerShown = useCallback(() => {
-    if (onboardingDisabledForTests()) return;
+    if (onboardingDisabledForTests() || walkthroughPhase()) return; // (one guide at a time: it waits for another day)
     void settings.get<boolean>(COACH_FLASHCARD_DONE).then((done) => { if (!done) setOpen(true); });
   }, [settings]);
   return { open, start, close, answerShown };
 }
 export const useInterlinearCoach = () => useCoach(true, COACH_INTERLINEAR_DONE);
+export const useStatsCoach = () => useCoach(true, COACH_STATS_DONE);
 
 export const AddCoach = ({ onClose, autofill }: { onClose: () => void; autofill: boolean }) => <Coach form="card-form" all={ADD_STEPS} autofill={autofill} doneLabel="coach.add.done" onClose={onClose} />;
 /**
@@ -119,7 +124,8 @@ export function SettingsCoach({ onClose }: { onClose: () => void }) {
   }, [close]);
   return <Coach form="settings-page" all={SETTINGS_STEPS} resumeKey="settings" doneLabel="coach.add.done" onClose={close} />;
 }
-export function FlashcardCoach({ onClose }: { onClose: () => void }) {
+/** A guide's note in the middle of the screen, for what is not about one button. */
+export function CoachNote({ title, body, action, onAction, onClose }: { title: MessageKey; body: MessageKey; action: MessageKey; onAction: () => void; onClose: () => void }) {
   const { t } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -131,17 +137,29 @@ export function FlashcardCoach({ onClose }: { onClose: () => void }) {
       <div role="dialog" aria-labelledby="coach-title" aria-describedby="coach-body" className="relative w-[min(21rem,100%)] space-y-5 rounded-2xl border border-border bg-background px-5 pb-5 pt-6 shadow-lg">
         <IconButton label={t('common.close')} onClick={onClose} className="absolute right-2 top-2"><X size={20} aria-hidden /></IconButton>
         <div className="space-y-2 pr-8">
-          <h2 id="coach-title" className="font-serif text-lg font-medium leading-tight">{t('coach.flashcard.reveal.title')}</h2>
-          <p id="coach-body" className="text-[0.9375rem] leading-snug text-muted">{t('coach.flashcard.reveal.body')}</p>
+          <h2 id="coach-title" className="font-serif text-lg font-medium leading-tight">{t(title)}</h2>
+          <p id="coach-body" className="text-[0.9375rem] leading-snug text-muted">{t(body)}</p>
         </div>
-        <Button autoFocus className="w-full" onClick={onClose}>{t('coach.add.done')}</Button>
+        <Button autoFocus className="w-full" onClick={onAction}>{t(action)}</Button>
       </div>
     </div>,
     document.body,
   );
 }
+export const FlashcardCoach = ({ onClose }: { onClose: () => void }) => <CoachNote title="coach.flashcard.reveal.title" body="coach.flashcard.reveal.body" action="coach.add.done" onAction={onClose} onClose={onClose} />;
 export const InterlinearCoach = ({ onClose }: { onClose: () => void }) => <Coach form="interlinear-page" all={INTERLINEAR_STEPS} doneLabel="coach.add.done" onClose={onClose} />;
+/** Statistics: one short note about what the numbers are for, not about any one of them. */
+export const StatsCoach = ({ onClose }: { onClose: () => void }) => <CoachNote title="coach.stats.title" body="coach.stats.body" action="coach.add.done" onAction={onClose} onClose={onClose} />;
 export const DeckCoach = ({ onClose }: { onClose: () => void }) => <Coach form="deck-form" all={DECK_STEPS} doneLabel="coach.add.done" onClose={onClose} />;
+
+/**
+ * One step of the walkthrough (see features/onboarding/walkthrough.ts): it points at one real button anywhere on the screen. With a `doneLabel` it explains
+ * something, and that button says it was read. Without one it asks for an action: there is no button, and only the highlighted part can be tapped.
+ */
+export const Spotlight = ({ anchor, title, body, doneLabel, onDone, onClose }: CoachStep & { doneLabel?: MessageKey; onDone?: () => void; onClose: () => void }) => {
+  const all = useMemo(() => [{ anchor, title, body }], [anchor, title, body]);
+  return <Coach form="" all={all} doneLabel={doneLabel} onDone={onDone} onClose={onClose} />;
+};
 
 /**
  * The guide is drawn outside the screen (on the page itself), so it never slides with it, and it appears once the screen has finished arriving (300 ms),
@@ -153,7 +171,7 @@ function Coach(props: Parameters<typeof CoachSteps>[0]) {
   return ready ? createPortal(<CoachSteps {...props} />, document.body) : null;
 }
 
-function CoachSteps({ form, all, autofill, doneLabel, onClose, resumeKey }: { form: string; all: CoachStep[]; autofill?: boolean; doneLabel: MessageKey; onClose: () => void; resumeKey?: string }) {
+function CoachSteps({ form, all, autofill, doneLabel, onDone, onClose, resumeKey }: { form: string; all: CoachStep[]; autofill?: boolean; /** Left out: the step is done by tapping the highlighted part, and nothing else can be tapped. */ doneLabel?: MessageKey; /** The last button, when it does more than close the guide. */ onDone?: () => void; onClose: () => void; resumeKey?: string }) {
   const { t } = useI18n();
   // Which steps there are follows the screen: a field that is not there is left out, and so is the advice for the other Autofill setting.
   const steps = all.filter((s) => (s.autofill === undefined || s.autofill === autofill) && find(form, s.anchor));
@@ -198,18 +216,25 @@ function CoachSteps({ form, all, autofill, doneLabel, onClose, resumeKey }: { fo
   // read next, rather than jumping above. The highlighted part is kept clear of the top bar.
   useLayoutEffect(() => {
     const el = step && rect && tipHeight ? find(form, step.anchor) : null;
-    if (!el || !rect) return;
+    if (!el || !tip.current) return;
+    const at = el.getBoundingClientRect(); // (as they are now: `rect` and `tipHeight` can still be the previous step's)
     const viewport = window.visualViewport?.height ?? window.innerHeight;
-    const shortfall = rect.bottom + 6 + 12 + tipHeight - (viewport - 8);
+    const shortfall = at.bottom + 6 + 12 + tip.current.offsetHeight - (viewport - 8);
     if (shortfall <= 0) return;
     const parent = scrollParent(el);
     const room = parent.scrollHeight - parent.clientHeight - parent.scrollTop;
-    const by = Math.min(shortfall, room, Math.max(0, rect.top - 6 - 72)); // 72: the top bar and a little space
-    if (by > 0) parent.scrollBy({ top: by, behavior: 'instant' as ScrollBehavior });
-  }, [rect, tipHeight, step, form]);
+    const by = Math.min(shortfall, room, Math.max(0, at.top - 6 - 72)); // 72: the top bar and a little space
+    if (by <= 0) return;
+    const before = parent.scrollTop;
+    parent.scrollBy({ top: by, behavior: 'instant' as ScrollBehavior });
+    // Measured at once, before anything is drawn: waiting for the scroll event would show the box above the part for a moment, then jump it below.
+    // (Not when nothing moved, being at the end already give or take part of a pixel: that would go round for ever.)
+    if (parent.scrollTop !== before) measure();
+  }, [rect, tipHeight, step, form, measure]);
 
   // After a step change the button takes focus (so a screen reader reads the new step, and a keyboard opened by the verse box closes).
-  useEffect(() => { tip.current?.querySelector<HTMLButtonElement>('button:last-of-type')?.focus({ preventScroll: true }); }, [i, rect === null]);
+  // (With no button to press, the note itself takes it.)
+  useEffect(() => { (doneLabel ? tip.current?.querySelector<HTMLButtonElement>('button:last-of-type') : tip.current)?.focus({ preventScroll: true }); }, [i, rect === null, doneLabel]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -235,12 +260,21 @@ function CoachSteps({ form, all, autofill, doneLabel, onClose, resumeKey }: { fo
         </defs>
         <rect width="100%" height="100%" fill="rgba(0,0,0,0.55)" mask="url(#coach-hole)" />
       </svg>
+      {!doneLabel && ( // four clear panes around the hole take the taps meant for anything else
+        <div aria-hidden data-coach-block>
+          <div className="fixed inset-x-0 top-0 z-40" style={{ height: Math.max(0, rect.top - pad) }} />
+          <div className="fixed inset-x-0 bottom-0 z-40" style={{ top: rect.bottom + pad }} />
+          <div className="fixed left-0 z-40" style={{ top: rect.top - pad, height: rect.height + pad * 2, width: Math.max(0, rect.left) }} />
+          <div className="fixed right-0 z-40" style={{ top: rect.top - pad, height: rect.height + pad * 2, left: rect.right }} />
+        </div>
+      )}
       <div
         ref={tip}
+        tabIndex={-1}
         role="dialog"
         aria-labelledby="coach-title"
         aria-describedby="coach-body"
-        className="coach-fade fixed left-1/2 z-50 w-[min(21rem,calc(100vw-2rem))] -translate-x-1/2 space-y-5 rounded-2xl border border-border bg-background px-5 pb-5 pt-6 shadow-lg"
+        className="coach-fade fixed left-1/2 z-50 w-[min(21rem,calc(100vw-2rem))] -translate-x-1/2 space-y-5 rounded-2xl border border-border bg-background px-5 pb-5 pt-6 shadow-lg outline-none"
         style={{ top }}
       >
         <IconButton label={t('common.close')} onClick={onClose} className="absolute right-2 top-2"><X size={20} aria-hidden /></IconButton>
@@ -249,9 +283,11 @@ function CoachSteps({ form, all, autofill, doneLabel, onClose, resumeKey }: { fo
           <h2 id="coach-title" className="font-serif text-lg font-medium leading-tight">{t(step.title)}</h2>
           <p id="coach-body" className="text-[0.9375rem] leading-snug text-muted">{t(step.body)}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button className="flex-1" onClick={() => (last ? onClose() : setI(i + 1))}>{last ? t(doneLabel) : t('onboarding.next')}</Button>
-        </div>
+        {doneLabel && (
+          <div className="flex items-center gap-2">
+            <Button className="flex-1" onClick={() => (last ? (onDone ?? onClose)() : setI(i + 1))}>{last ? t(doneLabel) : t('onboarding.next')}</Button>
+          </div>
+        )}
       </div>
     </>
   );

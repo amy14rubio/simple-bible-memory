@@ -314,7 +314,7 @@ test('every collection menu item has a small icon before its name, and the menu 
   await openDeck(page, id);
   await page.getByRole('button', { name: 'Collection actions' }).click();
   const menu = page.getByRole('navigation', { name: 'Collection actions' });
-  for (const name of ['Add card', 'View cards', 'Extra practice', 'Edit collection', 'Export collection', 'Delete collection']) {
+  for (const name of ['Add card', 'View cards', 'Edit collection', 'Export collection', 'Delete collection']) {
     const item = menu.getByRole('link', { name }).or(menu.getByRole('button', { name }));
     const icon = item.locator('svg');
     await expect(icon, name).toHaveCount(1);

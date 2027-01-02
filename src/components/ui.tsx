@@ -27,9 +27,9 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
 }
 
 /** Same look as Button, for links that navigate. */
-export function ButtonLink({ to, variant = 'primary', className = '', children }: { to: string; variant?: Variant; className?: string; children: ReactNode }) {
+export function ButtonLink({ to, variant = 'primary', className = '', children, 'data-coach': coach }: { to: string; variant?: Variant; className?: string; children: ReactNode; /** The name a guide finds it by. */ 'data-coach'?: string }) {
   return (
-    <Link to={to} className={`press inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-[0.9375rem] font-medium ${variants[variant]} ${className}`}>
+    <Link to={to} data-coach={coach} className={`press inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-[0.9375rem] font-medium ${variants[variant]} ${className}`}>
       {children}
     </Link>
   );
@@ -45,8 +45,8 @@ export function IconButton({ label, children, className = '', ...props }: Button
   );
 }
 
-export function IconLink({ to, label, children }: { to: string; label: string; children: ReactNode }) {
-  return <Link to={to} aria-label={label} className={iconButton}>{children}</Link>;
+export function IconLink({ to, label, state, children }: { to: string; label: string; state?: unknown; children: ReactNode }) {
+  return <Link to={to} state={state} aria-label={label} className={iconButton}>{children}</Link>;
 }
 
 /** Back arrow. With no `to` it goes back one step in history. */
@@ -55,7 +55,7 @@ export function BackButton({ to, label }: { to?: string; label?: string }) {
   const { t } = useI18n();
   const text = label ?? t('common.back');
   return to ? (
-    <IconLink to={to} label={text}><ChevronLeft size={22} aria-hidden /></IconLink>
+    <IconLink to={to} label={text} state={{ back: true }}><ChevronLeft size={22} aria-hidden /></IconLink>
   ) : (
     <IconButton label={text} onClick={() => navigate(-1)}><ChevronLeft size={22} aria-hidden /></IconButton>
   );
@@ -388,7 +388,7 @@ export function CheckList<T extends string>({ label, name, value, options, onCha
       {options.map((o) => (
         <label
           key={o.value}
-          className="relative flex min-h-14 cursor-pointer items-center gap-3 border-b border-border px-1 hover:bg-surface has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-ring"
+          className="relative flex min-h-14 cursor-pointer items-center gap-3 border-b border-border px-1 hover:bg-foreground/[0.06] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-ring"
         >
           <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} onClick={() => onSelect?.(o.value)} className="peer absolute inset-0 size-full cursor-pointer opacity-0" />
           {o.leading}

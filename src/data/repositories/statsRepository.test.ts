@@ -84,6 +84,42 @@ describe('overview()', () => {
   });
 });
 
+describe('the day the person started', () => {
+  const days = async (deck: string | null = null) => (await stats.overview(deck, ['recall'])).daysSinceStarting;
+
+  it('counts from the day noted, even with no reviews (a new phone), and for any collection', async () => {
+    const d = await decks.create({ title: 'D' });
+    await stats.noteStart(NOON - 10 * DAY); // the day the account was made
+    expect(await days()).toBe(10);
+    expect(await days(d.id)).toBe(10);
+  });
+
+  it('only an earlier day changes it', async () => {
+    await stats.noteStart(NOON - 10 * DAY);
+    await stats.noteStart(NOON);
+    expect(await days()).toBe(10);
+    await stats.noteStart(NOON - 30 * DAY);
+    expect(await days()).toBe(30);
+  });
+
+  it('someone who already used the app starts at their first review, not today', async () => {
+    const d = await decks.create({ title: 'D' });
+    const c = await cards.create(d.id, { reference: 'John 3:16', verseText: 'x' });
+    await reviews.record({ cardId: c.id, kind: 'recall', rating: 3, mode: 'flashcard' });
+    clock = NOON + 5 * DAY;
+    await stats.noteStart(clock); // the app is opened after the update
+    expect(await days()).toBe(5);
+    await db.run('DELETE FROM review_logs'); // it was saved, so it does not depend on the reviews being here
+    expect(await days()).toBe(5);
+  });
+
+  it('ignores something that is not a date', async () => {
+    await stats.noteStart(NaN);
+    await stats.noteStart(0);
+    expect(await days()).toBe(0);
+  });
+});
+
 describe('overview() with two study cards per verse', () => {
   const BOTH = ['recall', 'identify'] as const;
 

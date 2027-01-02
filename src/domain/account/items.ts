@@ -2,18 +2,29 @@ import { fingerprint } from '../../features/sharing/fingerprint';
 import { isLicensed } from '../bible/sources';
 
 /**
- * What is kept in a person's account: their decks, their cards (and which deck each is in), the study schedule of each
+ * What is kept in a person's account: their decks, the groups they keep them in, their cards (and which deck each is in), the study schedule of each
  * card, and a few study settings. Review history is not kept. Each thing is one "item" with a fixed shape, so two devices
  * can compare them: the one changed most recently wins.
  */
-export type Entity = 'deck' | 'card' | 'schedule' | 'setting';
-/** Decks first, then cards (which point at decks), then schedules (which point at cards). */
-export const ENTITY_ORDER: Entity[] = ['deck', 'card', 'schedule', 'setting'];
+export type Entity = 'deck' | 'group' | 'card' | 'schedule' | 'setting';
+/** Decks first, then groups and cards (which point at decks), then schedules (which point at cards). */
+export const ENTITY_ORDER: Entity[] = ['deck', 'group', 'card', 'schedule', 'setting'];
 /**
  * Only study settings follow the account (how the app looks, in theme, font and language, stays per device), and so does having agreed to
  * the community rules (`terms_accepted`: the rules version agreed to; the item's own date says when), so signing in on a new phone does not ask again.
+ * `started_at` is the day the person started (see below), so "Days since starting" is the same on every device.
+ * `groups_on` (1 or 0): whether collections are shown in their groups, which are in the account too.
  */
-export const SETTING_KEYS = ['new_cards_per_day', 'card_kinds', 'blank_difficulty', 'terms_accepted'] as const;
+export const GROUPS_ON_KEY = 'groups_on';
+export const SETTING_KEYS = ['new_cards_per_day', 'card_kinds', 'blank_difficulty', 'terms_accepted', 'started_at', GROUPS_ON_KEY] as const;
+
+/**
+ * When the person started (ms). Between two devices the EARLIEST must win, not the one saved last. Items are settled by `updatedAt` (the larger wins, here
+ * and in the account's own rules), so this one's `updatedAt` is not a clock time: it counts back from a fixed day, and an earlier start is a larger number.
+ */
+export const STARTED_KEY = 'started_at';
+const FAR_AHEAD = Date.UTC(2100, 0, 1);
+export const startedUpdatedAt = (startedAt: number): number => FAR_AHEAD - startedAt;
 export const CARD_KINDS = ['recall', 'identify'] as const;
 
 /**
@@ -22,13 +33,14 @@ export const CARD_KINDS = ['recall', 'identify'] as const;
  * RAISE IT whenever an item's shape changes in a way an older app would misread (see docs/data-compatibility.md).
  * 2: a card can carry its own `translation`, and a card in a licensed translation is saved WITHOUT its text (`verseText` is empty:
  *    the text is fetched again on each device from the publisher, never kept in the account).
+ * (Groups did not raise it: a group is a new kind of item, which an app from before groups does not look at.)
  * An app that meets an item with a higher `v` than its own leaves that item completely alone, so it can never damage it.
  */
 export const SCHEMA_VERSION = 2;
 /** Marks, in the "last agreed" record, an item the account holds in a newer format than this app understands ("newer:2"). */
 export const NEWER = 'newer:';
 
-export type Doc = Record<string, string | number | boolean | null | { deckId: string; addedAt: number }[]>;
+export type Doc = Record<string, string | number | boolean | null | string[] | { deckId: string; addedAt: number }[]>;
 export interface Item { entity: Entity; id: string; updatedAt: number; doc: Doc; hash: string }
 
 export const itemKey = (entity: Entity, id: string) => `${entity}~${id}`;
@@ -55,6 +67,9 @@ export function canonical(entity: Entity, id: string, raw: unknown): Doc | null 
   let doc: Record<string, unknown>;
   if (entity === 'deck') {
     doc = { title: str(raw.title), description: strOrNull(raw.description), translation: strOrNull(raw.translation), language: strOrNull(raw.language), publishId: strOrNull(raw.publishId), importedFrom: strOrNull(raw.importedFrom), createdAt: num(raw.createdAt), updatedAt: num(raw.updatedAt) };
+  } else if (entity === 'group') {
+    const decks = Array.isArray(raw.decks) && raw.decks.every((d) => typeof d === 'string') ? [...new Set(raw.decks as string[])].sort() : undefined;
+    doc = { name: str(raw.name), decks, createdAt: num(raw.createdAt), updatedAt: num(raw.updatedAt) };
   } else if (entity === 'card') {
     const decks = Array.isArray(raw.decks)
       ? raw.decks.map((d) => (isObj(d) && str(d.deckId) !== undefined && num(d.addedAt) !== undefined ? { deckId: d.deckId as string, addedAt: d.addedAt as number } : undefined))
@@ -96,7 +111,7 @@ export function remoteWins(remote: { updatedAt: number; hash: string }, local: {
  * What the account's rules (firestore.rules, "A person's own backup") accept. They are a mirror of those rules, so that when the account refuses
  * something this device can say WHICH thing and WHY, instead of the whole backup quietly stopping. (A test checks these numbers against the rules file.)
  */
-export const BACKUP_LIMITS = { name: 200, description: 2000, reference: 200, verseText: 20000, note: 2000, collectionsPerCard: 50 } as const;
+export const BACKUP_LIMITS = { name: 200, description: 2000, reference: 200, verseText: 20000, note: 2000, collectionsPerCard: 50, collectionsPerGroup: 500 } as const;
 export type BackupProblem = 'name-empty' | 'name-too-long' | 'description-too-long' | 'reference-empty' | 'reference-too-long' | 'text-empty' | 'text-too-long' | 'note-too-long' | 'too-many-collections' | 'other';
 
 /** Why the account would refuse this item (the first reason found), or null when nothing about it breaks a rule that can be checked here. */
@@ -106,6 +121,10 @@ export function backupProblem(entity: Entity, doc: Doc): BackupProblem | null {
     if (len(doc.title) < 1) return 'name-empty';
     if (len(doc.title) > BACKUP_LIMITS.name) return 'name-too-long';
     if (len(doc.description) > BACKUP_LIMITS.description) return 'description-too-long';
+  } else if (entity === 'group') {
+    if (len(doc.name) < 1) return 'name-empty';
+    if (len(doc.name) > BACKUP_LIMITS.name) return 'name-too-long';
+    if (Array.isArray(doc.decks) && doc.decks.length > BACKUP_LIMITS.collectionsPerGroup) return 'too-many-collections';
   } else if (entity === 'card') {
     if (len(doc.reference) < 1) return 'reference-empty';
     if (len(doc.reference) > BACKUP_LIMITS.reference) return 'reference-too-long';

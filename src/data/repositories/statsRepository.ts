@@ -2,6 +2,7 @@ import type { Database, SqlValue } from '../database/Database';
 import { bookIndex, parseReference } from '../../domain/bible/reference';
 import type { CardKind } from '../../domain/study/cardKind';
 import { startOfLocalDay } from '../../domain/scheduling/format';
+import { STARTED_KEY, startedUpdatedAt } from '../../domain/account/items';
 import type { Clock } from './util';
 
 export interface BookProgress {
@@ -17,7 +18,10 @@ export interface StatsOverview {
   memorized: number;
   /** Verses whose every studied card is in Review with an interval of 21+ days. */
   mastered: number;
-  /** Calendar days between the first review and today (0 on the first day, or if nothing was reviewed yet). */
+  /**
+   * Calendar days since the person started (0 on the first day): the earliest known of the day their account was made, the day they first opened the app
+   * and their first review. It is about the person, so it is the same whichever collection is chosen.
+   */
   daysSinceStarting: number;
   /** Study cards (each verse can have two) by stage. */
   counts: { new: number; learning: number; young: number; mature: number };
@@ -28,6 +32,8 @@ export interface StatsOverview {
 export interface StatsRepository {
   /** `deckId` null means every deck (a verse in two decks counts once). `kinds` is which study cards are in use. */
   overview(deckId: string | null, kinds: CardKind[]): Promise<StatsOverview>;
+  /** Notes a day the person was already using the app. Only an earlier day than the one known (or their first review, if that is earlier) changes anything. */
+  noteStart(at: number): Promise<void>;
 }
 
 type Row = Record<string, SqlValue>;
@@ -35,7 +41,28 @@ type Row = Record<string, SqlValue>;
 const EMPTY: StatsOverview = { totalCards: 0, memorized: 0, mastered: 0, daysSinceStarting: 0, counts: { new: 0, learning: 0, young: 0, mature: 0 }, books: [] };
 
 export function createStatsRepository(db: Database, now: Clock = Date.now): StatsRepository {
+  /** The earliest day known: the one saved (it follows the account) or the first review on this device. */
+  async function started(): Promise<{ saved: number | null; earliest: number | null }> {
+    const [setting] = await db.query<{ value: string }>('SELECT value FROM settings WHERE key = ?', [STARTED_KEY]);
+    const value: unknown = setting ? JSON.parse(setting.value) : null;
+    const saved = typeof value === 'number' && value > 0 ? value : null;
+    const [first] = await db.query<{ t: number | null }>('SELECT MIN(reviewed_at) AS t FROM review_logs');
+    const known = [saved, first?.t ?? null].filter((x): x is number => x !== null);
+    return { saved, earliest: known.length ? Math.min(...known) : null };
+  }
+
   return {
+    async noteStart(at) {
+      if (!(at > 0)) return; // (not a date)
+      const { saved, earliest } = await started();
+      const start = Math.min(at, earliest ?? at);
+      if (saved !== null && saved <= start) return;
+      await db.run(
+        'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+        [STARTED_KEY, JSON.stringify(start), startedUpdatedAt(start)],
+      );
+    },
+
     async overview(deckId, kinds) {
       if (kinds.length === 0) return structuredClone(EMPTY);
       const kindsJoin = `JOIN (SELECT 'recall' AS kind UNION ALL SELECT 'identify') k ON k.kind IN (${kinds.map(() => '?').join(', ')})`;
@@ -49,12 +76,7 @@ export function createStatsRepository(db: Database, now: Clock = Date.now): Stat
               WHERE dc.deck_id = ?`,
         deckId === null ? [...kinds] : [...kinds, deckId],
       );
-      const [first] = await db.query<{ t: number | null }>(
-        deckId === null
-          ? 'SELECT MIN(reviewed_at) AS t FROM review_logs'
-          : `SELECT MIN(r.reviewed_at) AS t FROM review_logs r JOIN deck_cards dc ON dc.card_id = r.card_id WHERE dc.deck_id = ?`,
-        deckId === null ? [] : [deckId],
-      );
+      const { earliest } = await started();
 
       const counts = { new: 0, learning: 0, young: 0, mature: 0 };
       const verses = new Map<string, { reference: string; allReview: boolean; allMature: boolean }>();
@@ -89,7 +111,7 @@ export function createStatsRepository(db: Database, now: Clock = Date.now): Stat
       }
 
       const t = now();
-      const daysSinceStarting = first?.t == null ? 0 : Math.max(0, Math.round((startOfLocalDay(t) - startOfLocalDay(first.t)) / 86_400_000));
+      const daysSinceStarting = earliest === null ? 0 : Math.max(0, Math.round((startOfLocalDay(t) - startOfLocalDay(earliest)) / 86_400_000));
       return {
         totalCards: verses.size,
         memorized,

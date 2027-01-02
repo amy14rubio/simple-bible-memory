@@ -45,6 +45,8 @@ export interface AuthUser {
   uid: string;
   email: string | null;
   displayName: string | null;
+  /** When the account was made (ms), if it is known. */
+  createdAt?: number;
 }
 
 export interface AuthBackend {

@@ -6,6 +6,7 @@ import importedFrom from '../migrations/0004_imported_from.sql?raw';
 import accountSync from '../migrations/0005_account_sync.sql?raw';
 import cardTranslation from '../migrations/0006_card_translation.sql?raw';
 import deckOrder from '../migrations/0007_deck_order.sql?raw';
+import deckGroups from '../migrations/0008_deck_groups.sql?raw';
 
 /**
  * Migrations run in order, once each. SQLite keeps a built-in integer called
@@ -20,6 +21,7 @@ export const MIGRATIONS: { version: number; sql: string }[] = [
   { version: 5, sql: accountSync },
   { version: 6, sql: cardTranslation },
   { version: 7, sql: deckOrder },
+  { version: 8, sql: deckGroups },
 ];
 
 export async function migrate(db: Database, migrations = MIGRATIONS): Promise<number> {

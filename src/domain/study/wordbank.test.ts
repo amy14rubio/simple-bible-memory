@@ -92,6 +92,16 @@ describe('reshuffling and reuse', () => {
     expect(new Set(arrangements).size).toBeGreaterThan(1);
   });
 
+  it('a word\'s id says only where it sits, never that it is the answer', () => {
+    const answerIds = new Set<number>();
+    for (let step = 0; step < blanksOf(segments).length; step++) {
+      const bank = buildWordBank({ segments, step, extraWords: OTHER, seed: 'one' });
+      expect(bank.map((w) => w.id)).toEqual(bank.map((_, i) => i));
+      answerIds.add(bank.find((w) => isCorrectWord(w.text, blanksOf(segments)[step]!.answer))!.id);
+    }
+    expect(answerIds.size).toBeGreaterThan(1);
+  });
+
   it('the position of the right word is not always the same', () => {
     const positions = new Set<number>();
     for (let n = 0; n < 40; n++) {

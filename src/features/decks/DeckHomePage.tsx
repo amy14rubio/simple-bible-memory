@@ -9,6 +9,8 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n';
 import { loadCardKinds } from '../study/cardKinds';
 import { loadNewPerDay } from '../study/newPerDay';
+import { loadStudyPrefs } from '../study/studyPrefs';
+import { useWalkthroughPhase } from '../onboarding/walkthrough';
 import { DeckMenu } from './DeckMenu';
 import { DoneForToday } from '../study/DoneForToday';
 
@@ -36,24 +38,28 @@ export function DeckHomePage() {
       stats: await reviews.stats(id, kinds),
       queued: (await reviews.buildQueue(id, { newPerDay, kinds })).length,
       nextDue: await reviews.nextDue(id, kinds),
+      prefs: await loadStudyPrefs(settings),
     };
   }, [id, decks, reviews, settings]);
   useRefreshOnWrites(refresh);
+  const guided = useWalkthroughPhase() !== null;
 
   // While the collection loads: just the top bar with its back arrow (no placeholder shapes), so it is never blank.
   if (loading) return <AppBar back={<BackButton to="/" label={t('common.backToDecks')} />} />;
   if (!data?.deck) return <><AppBar back={<BackButton to="/" label={t('common.backToDecks')} />} /><Page><ErrorMessage error={t('error.deckGone')} /></Page></>;
-  const { deck, stats, queued, nextDue } = data;
+  const { deck, stats, queued, nextDue, prefs } = data;
+  // When collections open to their cards, this screen comes after them, so its arrow leads back there.
+  const afterCards = prefs.openTo === 'cards' && stats.total > 0 && !guided;
 
   return (
     <>
       <AppBar
         title={deck.title}
-        back={<BackButton to="/" label={t('common.backToDecks')} />}
+        back={afterCards ? <BackButton to={`/collections/${id}/cards`} label={t('common.back')} /> : <BackButton to="/" label={t('common.backToDecks')} />}
         actions={<IconButton label={t('deckHome.actions')} onClick={() => setMenuOpen(true)}><EllipsisVertical size={20} aria-hidden /></IconButton>}
       />
       {stats.total === 0 ? (
-        <EmptyState title={t('deckHome.emptyTitle')} action={<ButtonLink to={`/cards/new?collection=${id}`}>{t('common.newCard')}</ButtonLink>}>
+        <EmptyState title={t('deckHome.emptyTitle')} action={<ButtonLink data-coach="first-card" to={`/cards/new?collection=${id}`}>{t('common.newCard')}</ButtonLink>}>
           {t('deckHome.emptyBody')}
         </EmptyState>
       ) : (
@@ -81,7 +87,7 @@ export function DeckHomePage() {
             </>
           ) : (
             <div className="py-6">
-              <DoneForToday deckId={id} nextDue={nextDue} as="h2" showBack={false} />
+              <DoneForToday deckId={id} nextDue={nextDue} as="h2" />
               {nextDue === null && stats.new === 0 && <p className="mx-auto mt-4 max-w-xs text-center text-muted">{t('deckHome.comeBack')}</p>}
             </div>
           )}
@@ -100,7 +106,7 @@ function StudyTiles({ id, practice = false }: { id: string; practice?: boolean }
     <ul className="mx-auto grid max-w-md grid-cols-1 gap-3 @min-[19rem]:grid-cols-2">
       {MODES.map(({ mode, title, hint, Icon }) => (
         <li key={mode} className="flex">
-          <Link to={`/collections/${id}/study/${mode}${practice ? '?practice=1' : ''}`} className={`${tile} border-border bg-background hover:bg-surface`}>
+          <Link data-coach={`${mode}-mode`} to={`/collections/${id}/study/${mode}${practice ? '?practice=1' : ''}`} className={`${tile} border-border bg-background hover:bg-surface`}>
             <Icon size={22} aria-hidden className="text-muted" />
             <span>
               <span className="block break-words font-serif text-lg">{t(title)}</span>

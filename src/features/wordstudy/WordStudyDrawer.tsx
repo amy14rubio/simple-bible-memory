@@ -5,7 +5,7 @@ import { ExternalLink } from '../../components/ExternalLink';
 import { usePopupHistory } from '../../lib/usePopupHistory';
 import { useI18n } from '../../i18n/I18nProvider';
 import {
-  bibliaTodoUrl, blueLetterUrl, blueLetterVerseUrl, commentarySite, commentaryUrl, lexiconEntry, strongsNumber, ubsEntry, versesOfReference,
+  bibliaTodoUrl, blueLetterUrl, blueLetterVerseUrl, commentarySite, commentaryUrl, lexiconEntry, lexiconGroups, strongsNumber, ubsEntry, versesOfReference,
   type LexiconEntry, type UbsEntry, type OriginalWord, type VerseRef,
 } from './wordData';
 
@@ -46,7 +46,9 @@ export function WordStudyDrawer({ target, onClose, onLeave, hidePage = false }: 
   }, [word, spanish]);
 
   const verse = target?.ref ?? (target ? versesOfReference(target.reference)?.[0] : undefined);
-  const sense = entry && entry !== 'loading' ? entry.senses[0] : undefined;
+  const groups = entry && entry !== 'loading' ? lexiconGroups(entry) : [];
+  // An entry can cover several dictionary words (a verb and a place named after it): then the top shows the word as the verse has it, and each has its own heading.
+  const oneLemma = groups.length > 0 && groups.every((g) => g.lemma === groups[0]!.lemma) ? groups[0] : undefined;
   const lang = word?.language === 'hebrew' ? 'he' : 'el';
   // On the table page the title is the English the word has in the Berean text ("loved"); everywhere else (and for a word with no English), the verse.
   const english = hidePage ? word?.gloss?.replace(/[[\]{}]/g, '').trim() : undefined;
@@ -54,7 +56,7 @@ export function WordStudyDrawer({ target, onClose, onLeave, hidePage = false }: 
 
   return (
     <Drawer open={open} onOpenChange={(o) => { if (!o) onClose(); }} showSwipeHandle>
-      <DrawerContent className="mx-auto max-h-[90dvh] max-w-2xl overflow-y-auto pb-[calc(1.5rem+var(--safe-bottom))]" closeLabel={t('common.close')}>
+      <DrawerContent className="mx-auto max-w-2xl pb-[calc(1.5rem+var(--safe-bottom))]" closeLabel={t('common.close')}>
         <DrawerHeader className="px-6 pb-2 pt-1 group-data-[swipe-axis=y]/drawer-popup:text-left">
           <DrawerTitle className="font-serif text-2xl font-medium tracking-tight">{title}</DrawerTitle>
           <DrawerDescription className="sr-only">{target?.reference}</DrawerDescription> {/* the title already says it, for the eye */}
@@ -64,9 +66,9 @@ export function WordStudyDrawer({ target, onClose, onLeave, hidePage = false }: 
           {word && (
             <>
               <section aria-live="polite" className="space-y-3">
-                <p lang={lang} dir={word.language === 'hebrew' ? 'rtl' : 'ltr'} className="font-serif text-xl">{sense?.lemma ?? word.text}</p>
+                <p lang={lang} dir={word.language === 'hebrew' ? 'rtl' : 'ltr'} className="font-serif text-xl">{oneLemma?.lemma ?? word.text}</p>
                 <dl className="divide-y divide-border border-y border-border text-[0.9375rem]">
-                  <div className="flex justify-between gap-4 py-2"><dt className="text-muted">{t('wordstudy.factSounds')}</dt><dd className="text-right">{sense?.transliteration ?? word.transliteration}</dd></div>
+                  <div className="flex justify-between gap-4 py-2"><dt className="text-muted">{t('wordstudy.factSounds')}</dt><dd className="text-right">{oneLemma?.transliteration ?? word.transliteration}</dd></div>
                   <div className="flex justify-between gap-4 py-2"><dt className="text-muted">{t('wordstudy.colStrongs')}</dt><dd className="text-right">{strongsNumber(word.strongs)}</dd></div>
                   {word.parsingFull && <div className="flex justify-between gap-4 py-2"><dt className="text-muted">{t('wordstudy.factType')}</dt><dd className="text-right">{word.parsingFull}</dd></div>}
                 </dl>
@@ -94,9 +96,23 @@ export function WordStudyDrawer({ target, onClose, onLeave, hidePage = false }: 
                 ) : (
                   <>
                     {(entry === 'loading' || (spanish && ubs === 'loading')) && <p role="status" className="text-muted">{t('wordstudy.loading')}</p>}
-                    {spanish && ubs === null && sense && <p className="text-sm text-muted">{t('wordstudy.englishOnly')}</p>}
-                    {sense?.gloss && <p className="text-lg">{sense.gloss}</p>}
-                    {sense && <p className="whitespace-pre-line text-[0.9375rem] leading-snug text-muted">{sense.definition}</p>}
+                    {spanish && ubs === null && groups.length > 0 && <p className="text-sm text-muted">{t('wordstudy.englishOnly')}</p>}
+                    {groups.length > 0 && (
+                      <ol className="space-y-5">
+                        {groups.map((group, i) => (
+                          <li key={i} className="space-y-1">
+                            {!oneLemma && <p className="text-[0.9375rem] text-muted"><span lang={lang} dir={word.language === 'hebrew' ? 'rtl' : 'ltr'} className="font-serif text-lg">{group.lemma}</span> {group.transliteration}</p>}
+                            {group.meanings.map((meaning, j) => (
+                              <div key={j}>
+                                {meaning.gloss && <p className="text-lg">{meaning.gloss}</p>}
+                                {meaning.note && <p className="text-[0.9375rem] leading-snug text-muted">{meaning.note}</p>}
+                              </div>
+                            ))}
+                            {group.definition && <p className="whitespace-pre-line text-[0.9375rem] leading-snug text-muted">{group.definition}</p>}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
                     {entry === null && <p className="text-muted">{t('wordstudy.noEntry')}</p>}
                   </>
                 )}

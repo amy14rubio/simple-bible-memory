@@ -63,7 +63,7 @@ service cloud.firestore {
     }
 
     // ---- A person's own backup: decks, cards, study schedules and a few settings, private to them. ----
-    // One document per thing, named "deck~ID", "card~ID", "schedule~CARDID~KIND" or "setting~KEY". A newer version can
+    // One document per thing, named "deck~ID", "group~ID", "card~ID", "schedule~CARDID~KIND" or "setting~KEY". A newer version can
     // always replace an older one but never the other way round, so two devices that disagree end up with the latest edit.
     // A deleted thing is kept as a small "deleted" stub so other devices learn about it.
     function itemKind(itemId) { return itemId.split('~')[0]; }
@@ -73,7 +73,7 @@ service cloud.firestore {
         && d.keys().hasAll(['entity', 'deleted', 'updatedAt', 'syncedAt'])
         && d.deleted == true
         && d.entity == itemKind(itemId)
-        && itemKind(itemId) in ['deck', 'card', 'schedule']; // settings are never deleted
+        && itemKind(itemId) in ['deck', 'group', 'card', 'schedule']; // settings are never deleted
     }
     function liveDeck(d) {
       return d.keys().hasOnly(['entity', 'deleted', 'title', 'description', 'translation', 'language', 'publishId', 'importedFrom', 'createdAt', 'updatedAt', 'v', 'syncedAt'])
@@ -82,6 +82,14 @@ service cloud.firestore {
         && isTextOrNull(d.description, 2000)
         && isTextOrNull(d.translation, 40) && isTextOrNull(d.language, 40) && isTextOrNull(d.publishId, 100) && isTextOrNull(d.importedFrom, 100)
         && nonNegInt(d.createdAt);
+    }
+    // A group of collections on the home screen: its name and the ids of its collections.
+    function liveGroup(d) {
+      return d.keys().hasOnly(['entity', 'deleted', 'name', 'decks', 'createdAt', 'updatedAt', 'v', 'syncedAt'])
+        && d.keys().hasAll(['entity', 'deleted', 'name', 'decks', 'createdAt', 'updatedAt', 'syncedAt'])
+        && isText(d.name, 1, 200)
+        && nonNegInt(d.createdAt)
+        && d.decks is list && d.decks.size() <= 500;
     }
     // Licensed translations (src/domain/bible/sources.ts: a test checks this list): their text is fetched from the publisher on each
     // device and never kept in the account, so a card in one of them is saved with an EMPTY verseText, and only those cards may be.
@@ -113,7 +121,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['entity', 'deleted', 'key', 'value', 'updatedAt', 'v', 'syncedAt'])
         && d.keys().hasAll(['entity', 'deleted', 'key', 'value', 'updatedAt', 'syncedAt'])
         && itemId == 'setting~' + d.key
-        && d.key in ['new_cards_per_day', 'card_kinds', 'blank_difficulty', 'terms_accepted']
+        && d.key in ['new_cards_per_day', 'card_kinds', 'blank_difficulty', 'terms_accepted', 'started_at', 'groups_on']
         && ((d.value is string && d.value.size() <= 40) || d.value is number);
     }
     // `v` says which format the item was saved in. It is optional (items saved before versions existed have none: they count
@@ -121,7 +129,7 @@ service cloud.firestore {
     // never overwrite what a newer app saved.
     function validVersion(d) { return !('v' in d) || (d.v is int && d.v >= 1 && d.v <= 1000); }
     function validItem(d, itemId) {
-      return d.entity in ['deck', 'card', 'schedule', 'setting']
+      return d.entity in ['deck', 'group', 'card', 'schedule', 'setting']
         && validVersion(d)
         && d.entity == itemKind(itemId)
         && d.updatedAt is int && d.updatedAt >= 0
@@ -129,6 +137,7 @@ service cloud.firestore {
         && d.deleted is bool
         && (d.deleted == true ? tombstone(d, itemId) : (
              (d.entity == 'deck' && liveDeck(d))
+          || (d.entity == 'group' && liveGroup(d))
           || (d.entity == 'card' && liveCard(d))
           || (d.entity == 'schedule' && liveSchedule(d, itemId))
           || (d.entity == 'setting' && liveSetting(d, itemId))));

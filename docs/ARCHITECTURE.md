@@ -77,7 +77,7 @@ How each mode treats each kind: Flashcard flips both ways (self-rated). Type: re
 
 **Siblings.** A verse's two cards are independent and can both come up on the same day (recall is listed before identify). "New cards per day" counts study cards. The home list and the open-deck screen show only how many cards are due today.
 
-**Extra practice** (deck menu, `?practice=1`): every card in the deck, never recorded, never in statistics. Regular study always records.
+**Extra practice** ("Keep practicing" when a deck is done for today, `?practice=1`): every card in the deck, never recorded, never in statistics. Regular study always records.
 
 - Text comparison rules (case, punctuation, apostrophes, hyphens, accents) are documented in `domain/study/normalize.ts` and tested.
 - Ratings from typed/blank modes are only *suggestions* (perfect = Good, 90%+ = Hard, else Again; never Easy). The learner decides.
@@ -97,7 +97,7 @@ A complete backup is every row of these tables plus two version numbers:
 - `deck_cards`: deck_id, card_id, added_at
 - `card_schedule`: card_id, kind, due, stability, difficulty, state, reps, lapses, learning_steps, scheduled_days, last_review, scheduler_version
 - `review_logs`: id, card_id, kind, reviewed_at, rating, study_mode, state_before, due_before, stability, difficulty, scheduled_days, elapsed_days
-- `settings`: key, value (theme, new_cards_per_day, blank_difficulty, card_kinds)
+- `settings`: key, value (theme, new_cards_per_day, blank_difficulty, card_kinds, started_at)
 - Schema version (`PRAGMA user_version`) and `scheduler_version` per card.
 
 Ids are UUIDs and nothing assumes sequential integers, so exports can be merged later.

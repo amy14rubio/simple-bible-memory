@@ -27,6 +27,26 @@ export interface OriginalWord {
 export interface LexiconSense { lemma: string; transliteration: string; partOfSpeech: string | null; gloss: string | null; definition: string }
 export interface LexiconEntry { id: string; language: 'greek' | 'hebrew'; senses: LexiconSense[] }
 
+/** Meanings that follow each other in the entry and share one definition text: each meaning (with its own first line, if it has one), and the text once. */
+export interface LexiconGroup { lemma: string; transliteration: string; meanings: { gloss: string | null; note: string }[]; definition: string }
+
+/**
+ * Every meaning of an entry, in the dictionary's order and words. The lexicon repeats the whole definition for each meaning, sometimes with a first
+ * line of its own (": before/to/front"), so a text that is the same as the one before it is not written again.
+ */
+export function lexiconGroups(entry: LexiconEntry): LexiconGroup[] {
+  const groups: LexiconGroup[] = [];
+  for (const { lemma, transliteration, gloss, definition } of entry.senses) {
+    const own = /^:[^\n]*(?:\n+|$)/.exec(definition)?.[0] ?? '';
+    const meaning = { gloss, note: own.slice(1).trim() };
+    const shared = definition.slice(own.length);
+    const last = groups.at(-1);
+    if (!last || last.definition !== shared || last.lemma !== lemma) groups.push({ lemma, transliteration, meanings: [meaning], definition: shared });
+    else if (!last.meanings.some((m) => m.gloss === meaning.gloss && m.note === meaning.note)) last.meanings.push(meaning);
+  }
+  return groups;
+}
+
 const memory = new Map<string, Promise<unknown>>();
 
 /** JSON from the API, remembered for this session and kept in Cache Storage for next time (it still works offline once it has been seen). */

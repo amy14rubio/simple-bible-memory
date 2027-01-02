@@ -42,7 +42,7 @@ export function RatingBar({ suggested, intervals, onRate }: { suggested?: Rating
   }, [onRate]);
 
   return (
-    <div role="group" aria-label={t('rating.question')} data-rating-keys className="grid grid-cols-4 gap-2">
+    <div role="group" aria-label={t('rating.question')} data-rating-keys data-coach="rate" className="grid grid-cols-4 gap-2">
       {RATINGS.map((r) => (
         <button
           key={r}

@@ -1,5 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
-import { addCard, createDeck, setCardKinds } from './helpers';
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { addCard, createDeck, setBlankDifficulty, setCardKinds, tapFirstBankWord, wordBankOpen } from './helpers';
 
 // John 3:16, three of its Greek words (the real data has all of them). The glosses are what the Berean text puts for each.
 const word = (pos: number, text: string, transliteration: string, parsingFull: string, strongs: string, gloss: string) =>
@@ -20,8 +20,8 @@ async function mockApi(page: Page, chapter: unknown = CHAPTER) {
 }
 
 /** Holds the mouse on the start of a piece of text for a moment. */
-async function hold(page: Page, text: string, from = 'start') {
-  const box = (await page.getByText(text, { exact: false }).first().boundingBox())!;
+async function hold(page: Page, text: string | Locator, from = 'start') {
+  const box = (await (typeof text === 'string' ? page.getByText(text, { exact: false }).first() : text).boundingBox())!;
   await page.mouse.move(from === 'start' ? box.x + 12 : box.x + box.width - 12, box.y + box.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(700);
@@ -73,6 +73,20 @@ test('on a card that is not Berean, holding the verse opens a drawer with the pa
   await expect(drawer(page).getByRole('link', { name: 'STEPBible.org' })).toHaveAttribute('href', 'https://www.stepbible.org/'); // the credit links to its source
   await expect(drawer(page).getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
   await expect(drawer(page).getByRole('button', { name: 'See every word of this verse' })).toHaveCount(0);
+});
+
+test('a word with several meanings shows all of them, and a definition they share only once', async ({ page }) => {
+  await mockApi(page);
+  const sense = (lemma: string, gloss: string, definition: string) => ({ lemma, transliteration: 'x', partOfSpeech: 'V', gloss, definition });
+  await page.route('**/bible.helloao.org/api/d/stepbible-lexicon/lexicon/*.json', (r) => r.fulfill({ json: { entry: { id: 'G0025', language: 'greek', senses: [
+    sense('Ἀγάπη', 'Place of Love', 'a place name'),
+    sense('ἀγαπάω', 'to love', ': love/cherish\n\n1) the shared text'),
+    sense('ἀγαπάω', 'to welcome', ': welcome\n\n1) the shared text'),
+  ] } }, headers: cors }));
+  await page.goto('/#/word-study?ref=John%203%3A16');
+  await page.getByRole('button', { name: /ἠγάπησεν/ }).click();
+  for (const text of ['Place of Love', 'a place name', 'to love', 'love/cherish', 'to welcome', 'welcome', 'Ἀγάπη', 'ἀγαπάω', 'ἠγάπησεν']) await expect(drawer(page).getByText(text, { exact: true })).toBeVisible();
+  await expect(drawer(page).getByText('1) the shared text')).toHaveCount(1);
 });
 
 test('holding the reference does nothing, and a quick tap on the verse does nothing', async ({ page }) => {
@@ -270,4 +284,96 @@ test('Back from the Interlinear page lands on the same card with its answer show
   await expect(drawer(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Show answer' })).toHaveCount(0); // the answer stays shown
   await expect(page.getByRole('button', { name: 'Good' })).toBeVisible();
+});
+
+test.describe('the other ways to study: holding the verse opens word study once the answer is shown, and Back brings the answer back', () => {
+  const VERSE = 'For God so loved the world.';
+  async function start(page: Page, mode: string, kinds: 'Recall the passage' | 'Identify the verse' = 'Recall the passage') {
+    await mockApi(page);
+    const id = await createDeck(page);
+    await addCard(page, id, 'John 3:16', VERSE);
+    await setCardKinds(page, kinds);
+    if (mode === 'blanks') await setBlankDifficulty(page, 'Easy');
+    await page.goto(`/#/collections/${id}/study/${mode}`);
+  }
+  /** Opens the drawer, goes to the Interlinear page and comes back: the drawer is open again, and closes. */
+  async function thereAndBack(page: Page, mode: string, text: string | Locator = VERSE) {
+    await hold(page, text);
+    await expect(drawer(page)).toBeVisible();
+    await drawer(page).getByRole('button', { name: 'See every word of this verse' }).click();
+    await expect(page).toHaveURL(/word-study/);
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(page).toHaveURL(new RegExp(`study/${mode}`));
+    await expect(drawer(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer(page)).toHaveCount(0);
+  }
+
+  test('Type', async ({ page }) => {
+    await start(page, 'type');
+    await page.locator('#typed').fill('For God so liked the world.');
+    await expect(page.locator('#typed')).toHaveCSS('user-select', 'text'); // what is typed can still be selected
+    await expect(page.getByText('John 3:16', { exact: true }).last()).toHaveCSS('user-select', 'none');
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    const [mine, verse] = [page.locator('main p.scripture').first(), page.locator('main p.scripture').last()];
+    await hold(page, mine);
+    await expect(drawer(page)).toHaveCount(0); // what was typed is not the verse
+    await thereAndBack(page, 'type', verse);
+    await expect(page.getByRole('heading', { name: 'Your answer', includeHidden: true })).toBeVisible();
+    await expect(page.getByText('liked').last()).toBeVisible();
+    await page.getByRole('button', { name: /^Easy/ }).click();
+    await expect(page.getByRole('heading', { name: "You're done for today!" })).toBeVisible();
+  });
+
+  test('Type, naming the verse: only after the answer', async ({ page }) => {
+    await start(page, 'type', 'Identify the verse');
+    await hold(page, VERSE);
+    await expect(drawer(page)).toHaveCount(0);
+    await page.locator('#typed-reference').fill('John 3:17');
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    await thereAndBack(page, 'type');
+    await expect(page.getByText('John 3:17').last()).toBeVisible();
+  });
+
+  test('Blanks: only when every blank is filled, and the same blanks come back', async ({ page }) => {
+    await start(page, 'blanks');
+    const verse = page.locator('main p.scripture');
+    await hold(page, verse);
+    await expect(drawer(page)).toHaveCount(0);
+    while (await wordBankOpen(page)) await tapFirstBankWord(page);
+    const before = await verse.textContent();
+    await hold(page, 'For');
+    await expect(drawer(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer(page)).toHaveCount(0);
+    await page.waitForTimeout(200);
+    await hold(page, 'For');
+    await drawer(page).getByRole('button', { name: 'See every word of this verse' }).click();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await expect(drawer(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer(page)).toHaveCount(0);
+    expect(await verse.textContent()).toBe(before);
+  });
+
+  test('Speak is quiet while the drawer is open, then asks for the rating', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __fakeVoice: unknown }).__fakeVoice = { spoken: [], heard: [['done']], micRequests: 0, micAllowed: true, speakMs: 0 }; });
+    await start(page, 'speak');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('button', { name: /^Easy/ })).toBeVisible();
+    const said = () => page.evaluate(() => (window as unknown as { __fakeVoice: { spoken: { text: string }[] } }).__fakeVoice.spoken.map((s) => s.text));
+    await hold(page, VERSE);
+    await expect(drawer(page)).toBeVisible();
+    const before = (await said()).length;
+    await page.waitForTimeout(500);
+    expect((await said()).length).toBe(before);
+    await page.keyboard.press('Escape');
+    await expect(drawer(page)).toHaveCount(0);
+    await expect.poll(async () => (await said()).length).toBeGreaterThan(before);
+    expect((await said()).slice(before).some((x) => x.includes('John'))).toBe(false); // straight to the question, not the whole card again
+    await page.waitForTimeout(200);
+    await thereAndBack(page, 'speak');
+    await page.getByRole('button', { name: /^Easy/ }).click();
+    await expect(page.getByRole('heading', { name: "You're done for today!" })).toBeVisible();
+  });
 });

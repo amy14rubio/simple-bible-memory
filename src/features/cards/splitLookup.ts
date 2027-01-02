@@ -1,3 +1,4 @@
+import { displayText } from '../../domain/bible/displayText';
 import type { BibleSource } from '../../domain/bible/sources';
 import { canSplit, verseReference, type SplitResult, type SplitVerse } from '../../domain/bible/split';
 import { PassageError, getPassageSource } from '../../platform/youversion';
@@ -42,7 +43,7 @@ export async function lookUpSplit(source: BibleSource, reference: string, progre
     while (next < verses.length && failure === null && !cancelled()) {
       const v = verses[next++]!;
       try {
-        v.text = (await getPassageSource().fetchPassage(source, v.reference)).trim();
+        v.text = displayText(await getPassageSource().fetchPassage(source, v.reference));
         progress(++done, verses.length);
       } catch (e) {
         failure = e;

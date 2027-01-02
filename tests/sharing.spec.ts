@@ -162,6 +162,9 @@ test.describe('publishing', () => {
 
     await openPublish(page, id); // (the menu item now says "Unpublish collection"; it opens the drawer)
     await expect(drawer(page)).toContainText('Published. Changes you make are sent automatically.');
+    // lined up with the rest of the drawer's text
+    const textLeft = (name: string) => drawer(page).getByText(name).last().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; });
+    expect(Math.abs((await textLeft('Published. Changes')) - (await textLeft('What gets'))), 'the message starts where the line above it does').toBeLessThanOrEqual(1);
     await drawer(page).getByRole('button', { name: 'Unpublish' }).click();
     await expect(page.getByText('Collection unpublished')).toBeVisible();
     expect(await published(page)).toHaveLength(0);

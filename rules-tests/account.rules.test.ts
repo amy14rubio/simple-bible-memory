@@ -196,6 +196,7 @@ describe('only well-formed things are accepted', () => {
     await assertSucceeds(put('setting~card_kinds', s('card_kinds', 'both')));
     await assertSucceeds(put('setting~new_cards_per_day', s('new_cards_per_day', 20)));
     await assertSucceeds(put('setting~terms_accepted', s('terms_accepted', 1))); // having agreed to the community rules (the version) follows the account
+    await assertSucceeds(put('setting~started_at', s('started_at', 1_700_000_000_000))); // the day the person started
     await assertFails(put('setting~terms_accepted', s('terms_accepted', { v: 1 })));
     await assertFails(put('setting~theme', s('theme', 'dark'))); // looks stay on the device
     await assertFails(put('setting~card_kinds', s('card_kinds', { a: 1 })));
@@ -226,6 +227,23 @@ describe('only well-formed things are accepted', () => {
   it('a deletion stub carries nothing but its stamp', async () => {
     await assertSucceeds(put('card~c9', { entity: 'card', deleted: true, updatedAt: 5 }));
     await assertFails(put('card~c8', { entity: 'card', deleted: true, updatedAt: 5, reference: 'John 3:16' }));
+  });
+});
+
+describe('groups of collections', () => {
+  const put = (key: string, data: object) => setDoc(doc(as('alice'), 'users', 'alice', 'items', key), { ...data, syncedAt: serverTimestamp() });
+  const ok = { entity: 'group', deleted: false, name: 'New Testament', decks: ['a', 'b'], createdAt: 1, updatedAt: 1, v: 2 };
+  it('are accepted when well formed, and only then', async () => {
+    await assertSucceeds(put('group~g', ok));
+    await assertSucceeds(put('group~empty', { ...ok, decks: [] }));
+    await assertFails(put('group~x', { ...ok, name: '' }));
+    await assertFails(put('group~x', { ...ok, name: 'x'.repeat(201) }));
+    await assertFails(put('group~x', { ...ok, decks: 'a' }));
+    await assertFails(put('group~x', { ...ok, decks: Array.from({ length: 501 }, (_, i) => String(i)) }));
+    await assertFails(put('group~x', { ...ok, extra: 1 }));
+    await assertFails(put('deck~x', ok)); // name and kind must agree
+    await assertSucceeds(put('group~g', { entity: 'group', deleted: true, updatedAt: 2, v: 2 }));
+    await assertSucceeds(put('setting~groups_on', { entity: 'setting', deleted: false, key: 'groups_on', value: 1, updatedAt: 1, v: 2 }));
   });
 });
 

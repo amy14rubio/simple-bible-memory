@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { bibliaTodoUrl, blueLetterUrl, commentarySite, commentaryUrl, strongsNumber, versesOfReference, wordForEnglish, type OriginalWord } from './wordData';
+import { bibliaTodoUrl, blueLetterUrl, commentarySite, commentaryUrl, lexiconGroups, strongsNumber, versesOfReference, wordForEnglish, type OriginalWord } from './wordData';
 import { wordAt } from './useLongPressWord';
 
 const w = (pos: number, gloss: string | null, strongs = 'G0001'): OriginalWord => ({ pos, language: 'greek', text: 'x', transliteration: 'x', parsingFull: null, strongs, gloss });
@@ -93,5 +93,25 @@ describe('the Spanish Greek dictionary file (UBS, CC BY-SA 4.0)', () => {
       expect(entry.s.length).toBeGreaterThan(0);
     }
     expect(JSON.stringify(file.entries)).not.toMatch(/\{[A-Z]:|\bS:\d|\d{12,}/);
+  });
+});
+
+describe('the meanings of a dictionary entry', () => {
+  const sense = (lemma: string, gloss: string, definition: string) => ({ lemma, transliteration: lemma, partOfSpeech: null, gloss, definition });
+  const groups = (...senses: ReturnType<typeof sense>[]) => lexiconGroups({ id: 'H7462', language: 'hebrew', senses });
+
+  it('keeps every meaning, in order, not only the first (Psalm 23:1, "my shepherd")', () => {
+    const found = groups(sense('bet', 'House of Shepherds', 'a place'), sense('raah', 'to pasture', '1) to tend'), sense('raah', 'to accompany', '1) to be a friend'));
+    expect(found.map((g) => [g.lemma, g.meanings.map((m) => m.gloss), g.definition])).toEqual([
+      ['bet', ['House of Shepherds'], 'a place'], ['raah', ['to pasture'], '1) to tend'], ['raah', ['to accompany'], '1) to be a friend'],
+    ]);
+  });
+  it('writes a definition that several meanings share once, with the first line of each', () => {
+    expect(groups(sense('paneh', 'face: before', ': before/front\n\n1) face\n\n1a) faces'), sense('paneh', 'face', ': face\n\n1) face\n\n1a) faces'))).toEqual([
+      { lemma: 'paneh', transliteration: 'paneh', meanings: [{ gloss: 'face: before', note: 'before/front' }, { gloss: 'face', note: 'face' }], definition: '1) face\n\n1a) faces' },
+    ]);
+  });
+  it('does not list the very same meaning twice', () => {
+    expect(groups(sense('Iesous', 'Jesus', 'x'), sense('Iesous', 'Jesus', 'x'), sense('Iesous', 'Joshua', 'x'))[0]!.meanings.map((m) => m.gloss)).toEqual(['Jesus', 'Joshua']);
   });
 });

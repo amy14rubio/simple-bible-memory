@@ -74,6 +74,7 @@ test('speak: start screen has no accessibility violations', async ({ page }) => 
   const id = await setup(page);
   await page.goto(`/#/collections/${id}/study/speak`);
   await expect(page.getByRole('heading', { name: 'Hands-free study' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0); // the screen has finished fading in (half faded, its grey text is too pale)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 

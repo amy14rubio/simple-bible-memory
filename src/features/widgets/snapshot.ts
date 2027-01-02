@@ -1,3 +1,4 @@
+import { displayText } from '../../domain/bible/displayText';
 import type { CustomTheme } from '../../lib/customTheme';
 import { widgetTheme, type WidgetThemePreference } from '../../lib/widgetTheme';
 import { isLicensed } from '../../domain/bible/sources';
@@ -35,7 +36,7 @@ export function previewVerses(deck: Pick<DeckSummary, 'translationCode'>, cards:
     .slice(0, MAX_VERSES_PER_DECK)
     .map((c) => {
       const code = c.translationCode ?? deck.translationCode;
-      return { ref: c.reference, text: clip(c.verseText.trim().replace(/\s+/g, ' ')), ...(code && code !== 'OWN' ? { tr: code } : {}) };
+      return { ref: c.reference, text: clip(displayText(c.verseText).replace(/\s+/g, ' ')), ...(code && code !== 'OWN' ? { tr: code } : {}) };
     });
 }
 

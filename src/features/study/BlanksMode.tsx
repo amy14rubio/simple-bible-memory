@@ -8,6 +8,7 @@ import { useVerseLang } from './verseLang';
 import { useCardPosition } from './cardPosition';
 import { keepInView } from './keepInView';
 import { Attribution } from '../bible/Attribution';
+import { useCardWordStudy } from '../wordstudy/useCardWordStudy';
 import { useI18n } from '../../i18n/I18nProvider';
 
 /**
@@ -19,19 +20,25 @@ import { useI18n } from '../../i18n/I18nProvider';
 /** How many words before the blank are read aloud (the whole verse could be long). */
 const SPOKEN_WORDS = 14;
 
-export function BlanksMode({ card, sessionSeed, difficulty, deckPassages, intervals, onRate }: {
+export function BlanksMode({ card, sessionSeed: thisSession, difficulty, deckPassages, intervals, onRate }: {
   card: Card; sessionSeed: string; difficulty: Difficulty; deckPassages: string[]; intervals?: Record<Rating, string>; onRate: (r: Rating) => void;
 }) {
   const { t } = useI18n();
+  // Back from this card's Interlinear page the blanks are as they were left: the same ones (they come from the session's seed), filled in the same way.
+  const answer = useRef<{ sessionSeed: string; picked: string[] }>(undefined);
+  const word = useCardWordStudy(card, () => answer.current);
+  const sessionSeed = word.kept?.sessionSeed ?? thisSession;
   // Blanks and bank are generated on the fly: same card + difficulty + session => same exercise, nothing stored.
   const seed = `${sessionSeed}:${card.id}:${difficulty}`;
   const segments = useMemo(() => generateCloze(card.verseText, difficulty, hashSeed(seed)), [card.verseText, difficulty, seed]);
   const blanks = useMemo(() => segments.filter((s): s is Extract<typeof s, { type: 'blank' }> => s.type === 'blank'), [segments]);
   const deckWords = useMemo(() => wordsOf(deckPassages.filter((p) => p !== card.verseText)), [deckPassages, card.verseText]);
 
-  const [picked, setPicked] = useState<string[]>([]); // the word tapped for each finished blank
+  const [picked, setPicked] = useState<string[]>(word.kept?.picked ?? []); // the word tapped for each finished blank
+  answer.current = { sessionSeed, picked };
   const [announcement, setAnnouncement] = useState('');
   const activeBlank = useRef<HTMLSpanElement>(null);
+  const bankBox = useRef<HTMLDivElement>(null);
   const lang = useVerseLang();
   const position = useCardPosition();
   const step = picked.length;
@@ -68,19 +75,24 @@ export function BlanksMode({ card, sessionSeed, difficulty, deckPassages, interv
     return () => cancelAnimationFrame(frame);
   }, [step]);
 
-  const tap = (word: BankWord) => {
-    const answer = blanks[step]!.answer;
-    setPicked((p) => [...p, word.text]);
-    setVerdict(isCorrectWord(word.text, answer) ? t('blanks.correct', { answer }) : t('blanks.wrong', { answer }));
+  // Each blank has brand-new buttons (see their key), so the one that was tapped is gone. Focus goes to the bank itself, never to one of its words:
+  // on a word it would look like a hint.
+  useEffect(() => { if (step > 0) bankBox.current?.focus({ preventScroll: true }); }, [step]);
+
+  const tap = (chosen: BankWord) => {
+    const correct = blanks[step]!.answer;
+    setPicked((p) => [...p, chosen.text]);
+    setVerdict(isCorrectWord(chosen.text, correct) ? t('blanks.correct', { answer: correct }) : t('blanks.wrong', { answer: correct }));
   };
 
   const result = done ? checkCloze(segments, picked) : null;
 
   return (
     <>
-      <div className="flex-1 space-y-6 pt-6">
+      {/* Nothing here can be selected: a long press would bring up the phone's copy menu over the exercise. */}
+      <div className="flex-1 select-none space-y-6 pt-6 [-webkit-touch-callout:none]">
         <p lang={lang} className="text-center font-serif text-2xl font-medium tracking-tight">{card.reference}</p>
-        <p lang={lang} className="scripture whitespace-pre-line text-xl leading-[2.4]">
+        <p lang={lang} {...(done ? word.press : {})} className="scripture whitespace-pre-line text-xl leading-[2.4]">
           {segments.map((s, i) => {
             if (s.type === 'text') return <span key={i}>{s.text}</span>;
             const width = { width: `${difficulty === 'extreme' ? EXTREME_BLANK_WIDTH : Math.max(4, s.answer.length)}ch` }; // (at Extreme every blank is the same size: its width would give away the word's length)
@@ -109,15 +121,16 @@ export function BlanksMode({ card, sessionSeed, difficulty, deckPassages, interv
         {result && <AnswerRegion label={t('blanks.done', { right: result.correctCount, total: result.total })} />}
       </div>
 
+      {word.drawer}
       <ActionBar>
         {result ? (
           <RatingBar suggested={result.suggestedRating} intervals={intervals} onRate={onRate} />
         ) : (
           <>
-            <div role="group" aria-label={t('blanks.bank')} className="flex max-h-[40dvh] flex-wrap justify-center gap-2 overflow-y-auto">
+            <div data-coach="word-bank" ref={bankBox} tabIndex={-1} role="group" aria-label={t('blanks.bank')} className="flex select-none outline-none [-webkit-touch-callout:none] max-h-[40dvh] flex-wrap justify-center gap-2 overflow-y-auto">
               {bank.map((w) => (
                 <button
-                  key={w.id}
+                  key={`${step}:${w.id}`} // new buttons for every blank: a button that lived on would finish its press animation on a word of the next bank
                   type="button"
                   onClick={() => tap(w)}
                   className="press min-h-11 rounded-lg border border-border bg-background px-3.5 font-serif text-lg hover:border-foreground"

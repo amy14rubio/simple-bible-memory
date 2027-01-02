@@ -26,6 +26,7 @@ for (const [name, width, height] of [['iPad portrait', 820, 1180], ['iPad landsc
         await expect(page.getByRole('dialog', { name: 'Edit reminder' })).toBeVisible();
       }
       await page.waitForTimeout(600); // the overlay has faded in
+      expect(await page.evaluate(() => [document.body.scrollTop, document.body.scrollHeight - innerHeight]), 'only the middle scrolls, never the whole app').toEqual([0, 0]);
       const cover = await page.evaluate(() => {
         const o = document.querySelector('[data-slot="drawer-overlay"]')!.getBoundingClientRect();
         return { top: o.top, bottom: o.bottom, left: o.left, right: o.right, vw: innerWidth, vh: innerHeight, scrolled: document.getElementById('app-scroll')!.scrollTop };

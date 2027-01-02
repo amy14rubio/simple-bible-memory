@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestDatabase } from '../../test/db';
 import { createDeckRepository } from '../../data/repositories/deckRepository';
+import { createGroupRepository } from '../../data/repositories/groupRepository';
 import { createCardRepository } from '../../data/repositories/cardRepository';
 import { createSettingsRepository } from '../../data/repositories/settingsRepository';
 import { createAccountRepository } from '../../data/repositories/accountRepository';
 import { createSharingRepository } from '../../data/repositories/sharingRepository';
+import { createStatsRepository } from '../../data/repositories/statsRepository';
 import type { Database } from '../../data/database/Database';
 import { createAccountSync, type AccountSync } from './accountSync';
 import { SCHEMA_VERSION } from '../../domain/account/items';
@@ -16,13 +18,14 @@ const now = () => (clock += 10);
 let cloud: FakeAccountState;
 let signedIn: Record<string, string | null>;
 
-interface Device { name: string; db: Database; decks: ReturnType<typeof createDeckRepository>; cards: ReturnType<typeof createCardRepository>; settings: ReturnType<typeof createSettingsRepository>; repo: ReturnType<typeof createAccountRepository>; sync: AccountSync; announced: number; sharing: ReturnType<typeof createSharingRepository> }
+interface Device { name: string; db: Database; decks: ReturnType<typeof createDeckRepository>; groups: ReturnType<typeof createGroupRepository>; cards: ReturnType<typeof createCardRepository>; settings: ReturnType<typeof createSettingsRepository>; repo: ReturnType<typeof createAccountRepository>; sync: AccountSync; announced: number; sharing: ReturnType<typeof createSharingRepository> }
 
 async function device(name: string, opts: { online?: () => boolean; schemaVersion?: number } = {}): Promise<Device> {
   const db = await createTestDatabase();
   const repo = createAccountRepository(db);
   const d = { name, db, repo, announced: 0 } as Device;
   d.decks = createDeckRepository(db, now);
+  d.groups = createGroupRepository(db, now);
   d.cards = createCardRepository(db, now);
   d.settings = createSettingsRepository(db, now);
   d.sharing = createSharingRepository(db);
@@ -373,6 +376,46 @@ describe('item formats: an app never damages what a newer app saved', () => {
   });
 });
 
+describe('the day the person started follows the account, and the earliest day wins', () => {
+  const DAY = 86_400_000;
+  const JUNE = Date.UTC(2026, 5, 1);
+  const start = (d: Device) => d.settings.get<number>('started_at');
+  const note = (d: Device, at: number) => createStatsRepository(d.db).noteStart(at);
+
+  it.each([['the account has the earlier day', 0, 20], ['the new device has it', 20, 0]])('%s', async (_, a, b) => {
+    await note(A, JUNE + a * DAY);
+    await signIn(A);
+    await settle(A);
+    await note(B, JUNE + b * DAY); // opened here first, then signed in
+    await signIn(B);
+    await settle(A, B);
+    expect(await start(A)).toBe(JUNE);
+    expect(await start(B)).toBe(JUNE);
+    expect(cloud.items['amy']!['setting~started_at']).toMatchObject({ data: { value: JUNE } });
+  });
+
+  it("another person's day is not carried into a different account", async () => {
+    await signIn(A);
+    await seedA();
+    await note(A, JUNE);
+    await settle(A);
+    A.sync.stop();
+    signedIn.A = 'bob';
+    expect(await A.sync.prepare('bob')).toBe('ask');
+    await A.sync.resolve('bob', 'replace');
+    expect(await start(A)).toBeUndefined();
+  });
+
+  it('nor when there is nothing on the device to ask about', async () => {
+    await signIn(A);
+    await note(A, JUNE);
+    await settle(A);
+    A.sync.stop();
+    await signIn(A, 'bob');
+    expect(await start(A)).toBeUndefined();
+  });
+});
+
 describe('agreeing to the community rules follows the account', () => {
   it('agreed on one device, a new device signing in has it too, with the rules version', async () => {
     await A.settings.set('terms_accepted', 1);
@@ -637,5 +680,114 @@ describe('what the account accepts (a mirror of firestore.rules)', () => {
     expect(live).toContain(`isText(d.verseText, 1, ${BACKUP_LIMITS.verseText})`);
     expect(live).toContain(`isTextOrNull(d.note, ${BACKUP_LIMITS.note})`);
     expect(live).toContain(`d.decks.size() <= ${BACKUP_LIMITS.collectionsPerCard}`);
+  });
+});
+
+describe('a published collection deleted on another device', () => {
+  it('goes from this device too, but its public copy is left to the device where it was deleted (deleted signed out, it stays public)', async () => {
+    const { deck } = await seedA();
+    await A.db.run("UPDATE decks SET publish_id = 'pub1' WHERE id = ?", [deck.id]); // (not sharing.publish: it uses the real clock)
+    await signIn(A);
+    await signIn(B);
+    await settle(A, B);
+    expect((await B.sharing.getDeck(deck.id))!.publishId).toBe('pub1');
+
+    // On A: signed out, "Delete collection" (which says the public copy stays), then signed in again.
+    A.sync.stop();
+    signedIn.A = null;
+    await A.decks.delete(deck.id);
+    await A.sharing.clearDeckRemoval('pub1');
+    await signIn(A);
+    await settle(A, B);
+
+    expect(await titles(B)).toEqual([]);
+    expect(await A.sharing.pendingDeckRemovals()).toEqual([]);
+    expect(await B.sharing.pendingDeckRemovals()).toEqual([]); // B must not take the public copy down
+  });
+});
+
+describe('groups of collections', () => {
+  const shown = async (d: Device) => {
+    const [groups, members, decks] = [await d.groups.list(), await d.groups.membership(), await d.decks.list()];
+    return Object.fromEntries(groups.map((g) => [g.name, decks.filter((k) => members[k.id] === g.id).map((k) => k.title).sort()]));
+  };
+  const backedUp = () => Object.values(cloud.items.amy ?? {}).filter((i) => i.entity === 'group' && !i.deleted).map((i) => i.data as { name: string; decks: string[] });
+
+  it('follow the account: made, renamed, moved between, emptied by a deletion, and deleted without their collections', async () => {
+    const [john, romans] = [await A.decks.create({ title: 'John' }), await A.decks.create({ title: 'Romans' })];
+    const [nt, psalms] = [await A.groups.create('New Testament'), await A.groups.create('Psalms')];
+    await A.groups.move(john.id, nt.id);
+    await A.groups.move(romans.id, psalms.id);
+    await signIn(A);
+    await settle(A);
+    await signIn(B);
+    await settle(A, B);
+    expect(await shown(B)).toEqual({ 'New Testament': ['John'], Psalms: ['Romans'] });
+
+    await B.groups.move(romans.id, nt.id);
+    await B.groups.rename(psalms.id, 'Salmos');
+    await settle(B, A);
+    expect(await shown(A)).toEqual({ 'New Testament': ['John', 'Romans'], Salmos: [] });
+
+    await A.decks.delete(john.id);
+    await settle(A, B);
+    expect(await shown(B)).toEqual({ 'New Testament': ['Romans'], Salmos: [] });
+    expect(backedUp().find((g) => g.name === 'New Testament')!.decks).toEqual([romans.id]);
+
+    await B.groups.delete(nt.id);
+    await settle(B, A);
+    expect(await shown(A)).toEqual({ Salmos: [] });
+    expect(await titles(A)).toEqual(['Romans']);
+  });
+
+  it('undoing a delete brings the group back everywhere, even after the deletion was already sent', async () => {
+    const john = await A.decks.create({ title: 'John' });
+    const g = await A.groups.create('Gospels');
+    await A.groups.move(john.id, g.id);
+    await signIn(A); await settle(A); await signIn(B); await settle(A, B);
+    const deleted = (await A.groups.delete(g.id))!;
+    await settle(A, B);
+    expect(await B.groups.list()).toEqual([]);
+    await A.groups.restore(deleted);
+    await settle(A, B);
+    expect(await B.groups.list()).toEqual([{ id: g.id, name: 'Gospels' }]);
+    expect(await B.groups.membership()).toEqual({ [john.id]: g.id });
+  });
+
+  it('a collection put in two groups on two devices without a connection ends up in one, the same one everywhere', async () => {
+    const john = await A.decks.create({ title: 'John' });
+    const [x, y] = [await A.groups.create('X'), await A.groups.create('Y')];
+    await signIn(A);
+    await signIn(B);
+    await settle(A, B);
+    A.sync.stop(); B.sync.stop();
+    await A.groups.move(john.id, x.id);
+    await B.groups.move(john.id, y.id); // later
+    await A.sync.start('amy');
+    await B.sync.start('amy');
+    await settle(A, B);
+    expect(await shown(A)).toEqual({ X: [], Y: ['John'] });
+    expect(await shown(B)).toEqual({ X: [], Y: ['John'] });
+    expect(backedUp().flatMap((g) => g.decks)).toEqual([john.id]); // the account agrees too
+    const before = cloud.clock;
+    await settle(A, B);
+    expect(cloud.clock).toBe(before); // and nothing keeps going back and forth
+  });
+
+  it('a group that arrives before its collections keeps them', async () => {
+    const john = await A.decks.create({ title: 'John' });
+    const g = await A.groups.create('Gospels');
+    await A.groups.move(john.id, g.id);
+    await signIn(A);
+    await settle(A);
+    const deckItem = cloud.items.amy![`deck~${john.id}`]!;
+    delete cloud.items.amy![`deck~${john.id}`];
+    await signIn(B);
+    await settle(B);
+    expect(await shown(B)).toEqual({ Gospels: [] });
+    cloud.items.amy![`deck~${john.id}`] = { ...deckItem, syncedAt: ++cloud.clock };
+    await settle(B);
+    expect(await shown(B)).toEqual({ Gospels: ['John'] });
+    expect(backedUp()[0]!.decks).toEqual([john.id]);
   });
 });

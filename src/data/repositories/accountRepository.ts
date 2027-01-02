@@ -1,5 +1,5 @@
 import type { Database, SqlValue } from '../database/Database';
-import { SETTING_KEYS, itemKey, makeItem, type Doc, type Entity, type Item } from '../../domain/account/items';
+import { SETTING_KEYS, STARTED_KEY, itemKey, makeItem, type Doc, type Entity, type Item } from '../../domain/account/items';
 import type { RemoteItem } from '../../features/account/types';
 
 type Row = Record<string, SqlValue>;
@@ -40,6 +40,8 @@ export interface AccountRepository {
   hasDecks(): Promise<boolean>;
   /** Removes every deck, card and schedule from this device (and what was agreed). Settings stay. */
   wipe(): Promise<void>;
+  /** Forgets the day the person started (it belonged to whoever used this device before). */
+  forgetStart(): Promise<void>;
 }
 
 export function createAccountRepository(db: Database): AccountRepository {
@@ -54,6 +56,18 @@ export function createAccountRepository(db: Database): AccountRepository {
       const w = where('id', 'deck');
       for (const r of await q.query<Row>(`SELECT id, title, description, bible_language, translation_code, created_at, updated_at, publish_id, imported_from FROM decks${w.sql}`, w.params)) {
         push('deck', r.id as string, { title: r.title, description: r.description, translation: r.translation_code, language: r.bible_language, publishId: r.publish_id, importedFrom: r.imported_from, createdAt: r.created_at, updatedAt: r.updated_at });
+      }
+    }
+
+    if (want('group')) {
+      const members = new Map<string, string[]>();
+      const wm = where('group_id', 'group');
+      for (const r of await q.query<Row>(`SELECT group_id, deck_id FROM deck_group_members${wm.sql}`, wm.params)) {
+        members.set(r.group_id as string, [...(members.get(r.group_id as string) ?? []), r.deck_id as string]);
+      }
+      const w = where('id', 'group');
+      for (const r of await q.query<Row>(`SELECT id, name, created_at, updated_at FROM deck_groups${w.sql}`, w.params)) {
+        push('group', r.id as string, { name: r.name, decks: members.get(r.id as string) ?? [], createdAt: r.created_at, updatedAt: r.updated_at });
       }
     }
 
@@ -129,7 +143,11 @@ export function createAccountRepository(db: Database): AccountRepository {
         if (entity === 'deck') {
           if (!doc) {
             const cardIds = (await tx.query<Row>('SELECT card_id FROM deck_cards WHERE deck_id = ?', [id])).map((r) => r.card_id as string);
+            const [gone] = await tx.query<Row>('SELECT publish_id FROM decks WHERE id = ?', [id]);
             await tx.run('DELETE FROM decks WHERE id = ?', [id]); // memberships go with it
+            // Deleting a published deck queues taking its public copy down. That is for the device where the person deleted it (which may have chosen to
+            // leave the copy up), never for one that only hears about it from the account.
+            if (gone?.publish_id) await tx.run('DELETE FROM sync_tombstones WHERE publish_id = ?', [gone.publish_id]);
             for (const c of cardIds) await tx.run('DELETE FROM cards WHERE id = ? AND NOT EXISTS (SELECT 1 FROM deck_cards WHERE card_id = ?)', [c, c]);
             return;
           }
@@ -148,6 +166,24 @@ export function createAccountRepository(db: Database): AccountRepository {
             await tx.run('UPDATE decks SET synced_meta = ? WHERE id = ?', [publishId ? '?' : null, id]);
             await tx.run('UPDATE deck_cards SET synced_hash = NULL WHERE deck_id = ?', [id]);
             if (wasPublishId && !publishId) await tx.run('DELETE FROM sync_tombstones WHERE publish_id = ?', [wasPublishId]);
+          }
+          return;
+        }
+
+        if (entity === 'group') {
+          await tx.run('DELETE FROM deck_group_members WHERE group_id = ?', [id]);
+          if (!doc) { await tx.run('DELETE FROM deck_groups WHERE id = ?', [id]); return; }
+          const updatedAt = doc.updatedAt as number;
+          await tx.run(
+            `INSERT INTO deck_groups (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, created_at = excluded.created_at, updated_at = excluded.updated_at`,
+            [id, doc.name as string, doc.createdAt as number, updatedAt],
+          );
+          for (const deckId of doc.decks as string[]) {
+            // A collection is in one group only. When two devices put it in two, the group changed last has it, on every device alike.
+            const [other] = await tx.query<Row>('SELECT g.id, g.updated_at FROM deck_group_members m JOIN deck_groups g ON g.id = m.group_id WHERE m.deck_id = ?', [deckId]);
+            if (other && ((other.updated_at as number) > updatedAt || (other.updated_at === updatedAt && (other.id as string) > id))) continue;
+            await tx.run('INSERT INTO deck_group_members (deck_id, group_id) VALUES (?, ?) ON CONFLICT(deck_id) DO UPDATE SET group_id = excluded.group_id', [deckId, id]);
           }
           return;
         }
@@ -218,6 +254,7 @@ export function createAccountRepository(db: Database): AccountRepository {
 
     async rowExists(entity, id) {
       if (entity === 'deck') return (await db.query<Row>('SELECT 1 AS x FROM decks WHERE id = ?', [id])).length > 0;
+      if (entity === 'group') return (await db.query<Row>('SELECT 1 AS x FROM deck_groups WHERE id = ?', [id])).length > 0;
       if (entity === 'card') return (await db.query<Row>('SELECT 1 AS x FROM cards WHERE id = ?', [id])).length > 0;
       if (entity === 'schedule') {
         const cut = id.lastIndexOf('~');
@@ -254,12 +291,17 @@ export function createAccountRepository(db: Database): AccountRepository {
     async wipe() {
       await db.transaction(async (tx) => {
         await tx.run('DELETE FROM decks');
+        await tx.run('DELETE FROM deck_group_members');
+        await tx.run('DELETE FROM deck_groups');
         await tx.run('DELETE FROM cards'); // schedules, history and any leftover memberships go with them
         await tx.run('DELETE FROM sync_tombstones');
         await tx.run('DELETE FROM account_sync_state');
         await tx.run("DELETE FROM account_sync_meta WHERE key LIKE 'parked~%'");
+        await tx.run('DELETE FROM settings WHERE key = ?', [STARTED_KEY]);
       });
     },
+
+    async forgetStart() { await db.run('DELETE FROM settings WHERE key = ?', [STARTED_KEY]); },
   };
 }
 

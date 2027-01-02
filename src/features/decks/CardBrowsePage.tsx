@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CheckCheck, FolderInput, Plus, Search, Trash2, X } from 'lucide-react';
 import { useRepositories } from '../../app/repositories';
 import { useAsync } from '../../app/useAsync';
 import { AppBar, BackButton, ButtonLink, ConfirmDialog, EmptyState, ErrorMessage, IconButton, IconLink, Page, SearchBar, Bar, useListMotion } from '../../components/ui';
 import { DeckPicker } from '../../components/DeckPicker';
+import { displayText } from '../../domain/bible/displayText';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useRefreshOnWrites } from '../../app/useRefreshOnWrites';
 import { usePopupHistory } from '../../lib/usePopupHistory';
 import { deleteCardsWithUndo } from '../cards/undoDelete';
 import { moveCardsWithUndo } from '../cards/undoMove';
 import { MoveDrawer } from './MoveDrawer';
+import { ALL_DECKS, inCardsTab } from './cardsTab';
+import { useWide } from '../../app/useWide';
+import { loadCardKinds } from '../study/cardKinds';
+import { loadNewPerDay } from '../study/newPerDay';
+import { loadStudyPrefs, studyPath } from '../study/studyPrefs';
 import { asLang } from '../study/verseLang';
 import { Attribution } from '../bible/Attribution';
-
-/** The id used in the address for "All decks": /decks/all/cards. */
-export const ALL_DECKS = 'all';
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE_PX = 10;
@@ -27,8 +30,12 @@ const MOVE_TOLERANCE_PX = 10;
 export function CardBrowsePage() {
   const { t } = useI18n();
   const { id = '' } = useParams();
-  const { decks, cards } = useRepositories();
+  const { decks, cards, reviews, settings } = useRepositories();
   const navigate = useNavigate();
+  const location = useLocation();
+  // On a phone, as the Cards side of the bottom tab, this is a main screen: no back arrow, the tab leads back.
+  const wide = useWide();
+  const asTab = inCardsTab(location) && !wide;
   const [searching, setSearching] = useState(false);
   const rows = useRef<HTMLTableSectionElement>(null);
   useListMotion(rows); // searching and clearing a search change the list smoothly
@@ -40,7 +47,14 @@ export function CardBrowsePage() {
   const press = useRef<{ timer: number; x: number; y: number } | null>(null);
   const justSelected = useRef(false); // a long press ends with a click, which must not also toggle the card
   const isAll = id === ALL_DECKS;
-  const { data, loading, refresh } = useAsync(async () => ({ all: await decks.list(), list: isAll ? await cards.listAll() : await cards.listByDeck(id) }), [id, isAll, decks, cards]);
+  const { data, loading, refresh } = useAsync(async () => {
+    const prefs = await loadStudyPrefs(settings);
+    // When collections open to their cards (a setting), studying starts from here: where the floating Study button goes.
+    const study = !isAll && prefs.openTo === 'cards'
+      ? studyPath(id, (await reviews.buildQueue(id, { newPerDay: await loadNewPerDay(settings), kinds: await loadCardKinds(settings) })).length, prefs)
+      : null;
+    return { all: await decks.list(), list: isAll ? await cards.listAll() : await cards.listByDeck(id), study };
+  }, [id, isAll, decks, cards, reviews, settings]);
 
   // Anything saved elsewhere (for example Undo on a toast) refreshes the list.
   useRefreshOnWrites(refresh);
@@ -74,7 +88,7 @@ export function CardBrowsePage() {
   if (loading && !data) {
     return (
       <>
-        <AppBar back={<BackButton to="/" label={t('common.backToDecks')} />} />
+        <AppBar back={!asTab && <BackButton to="/" label={t('common.backToDecks')} />} />
         <div aria-hidden className="w-full">
           <div className="flex border-b border-border py-3 text-sm text-muted"><div className="w-2/5 px-5"><Bar className="h-4 w-12" /></div><div className="flex-1 pr-5"><Bar className="h-4 w-16" /></div></div>
           {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
@@ -85,8 +99,9 @@ export function CardBrowsePage() {
     );
   }
   const deck = data?.all.find((d) => d.id === id);
-  if (!data || (!isAll && !deck)) return <><AppBar back={<BackButton to="/" label={t('common.backToDecks')} />} /><Page><ErrorMessage error={t('error.deckGone')} /></Page></>;
+  if (!data || (!isAll && !deck)) return <><AppBar back={!asTab && <BackButton to="/" label={t('common.backToDecks')} />} /><Page><ErrorMessage error={t('error.deckGone')} /></Page></>;
 
+  const study = data.list.length > 0 && !selecting && !searching ? data.study : null;
   const heading = isAll ? t('browse.headingAll') : t('browse.heading', { deck: deck!.title });
   const newCardTo = isAll ? '/cards/new' : `/cards/new?collection=${id}`; // in All decks you choose the deck inside the form
   const q = query.trim().toLowerCase();
@@ -130,11 +145,11 @@ export function CardBrowsePage() {
         <SearchBar label={t('browse.search')} placeholder={t('browse.searchPlaceholder')} value={query} onChange={setQuery} backLabel={t('browse.searchClose')} onClose={() => { setSearching(false); setQuery(''); }} actions={<IconLink to={newCardTo} label={t('common.newCard')}><Plus size={22} aria-hidden /></IconLink>} />
       ) : (
         <AppBar
-          back={<BackButton to="/" label={t('common.backToDecks')} />}
+          back={!asTab && <BackButton to="/" label={t('common.backToDecks')} />}
           titleSlot={
             <>
               <h1 className="sr-only">{heading}</h1>
-              <DeckPicker label={t('browse.deck')} value={id} options={[{ value: ALL_DECKS, label: t('common.allDecks') }, ...data.all.map((d) => ({ value: d.id, label: d.title }))]} onChange={(v) => navigate(`/collections/${v}/cards`, { replace: true })} />
+              <DeckPicker label={t('browse.deck')} value={id} options={[{ value: ALL_DECKS, label: t('common.allDecks') }, ...data.all.map((d) => ({ value: d.id, label: d.title }))]} onChange={(v) => navigate(`/collections/${v}/cards`, { replace: true, state: asTab ? { cardsTab: true } : null })} />
             </>
           }
           actions={
@@ -145,6 +160,7 @@ export function CardBrowsePage() {
           }
         />
       )}
+      <div className={study ? 'flex min-h-[100cqh] flex-col' : undefined}>
       <p role="status" className="sr-only">{announce}</p>
       {/* Press-and-hold is the quick way in; this is the way in for the keyboard and screen readers, so it comes first. */}
       {!selecting && data.list.length > 0 && <button type="button" onClick={() => startSelecting()} className="sr-only focus:not-sr-only focus:m-3 focus:rounded-lg focus:border focus:border-border focus:px-4 focus:py-2">{t('browse.select')}</button>}
@@ -194,13 +210,20 @@ export function CardBrowsePage() {
                   {/* the translation's credit goes with the reference: the Passage column is only the passage */}
                   <Attribution code={c.translationCode} compact className="font-sans font-normal" />
                 </td>
-                <td className="py-3.5 pr-5 align-top"><span lang={lang} className="scripture line-clamp-2 text-[0.9375rem] leading-normal text-muted">{c.verseText}</span></td>
+                <td className="py-3.5 pr-5 align-top"><span lang={lang} className="scripture line-clamp-2 text-[0.9375rem] leading-normal text-muted">{displayText(c.verseText)}</span></td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
       {data.list.length > 0 && shown.length === 0 && <p className="px-5 py-10 text-center text-muted">{t('browse.noMatch', { query })}</p>}
+      {/* It floats over the list, and has its own room at the end of it, so it never hides the last card. Taps beside it reach the cards. */}
+      {study && (
+        <div className={`pointer-events-none sticky bottom-0 mt-auto flex justify-center pt-4 ${asTab ? '' : 'pb-[calc(1.25rem+var(--safe-bottom))]'}`}>
+          <ButtonLink to={study} className="pointer-events-auto min-w-40 shadow-lg">{t('browse.study')}</ButtonLink>
+        </div>
+      )}
+      </div>
       <ConfirmDialog
         open={confirmingDelete}
         title={t('browse.deleteTitle', { count: selected.size })}

@@ -9,7 +9,7 @@ without losing anybody's work.
 | Where                                            | What                                    | Who can be on an old version                            |
 | ------------------------------------------------ | --------------------------------------- | ------------------------------------------------------- |
 | The phone's own database (`src/data/migrations`) | everything                              | only that phone: it is upgraded when the app is updated |
-| `users/{uid}/items` in Firestore (account sync)  | decks, cards, schedules, study settings | **any signed-in device, on any app version**            |
+| `users/{uid}/items` in Firestore (account sync)  | decks, groups, cards, schedules, study settings | **any signed-in device, on any app version**            |
 | `publicDecks` in Firestore (Discover)            | published decks and their cards         | **everyone**                                            |
 
 The phone's own database is safe to change freely, as long as you add a migration (the next `000N_*.sql`).
